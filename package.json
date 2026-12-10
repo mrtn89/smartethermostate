@@ -1,0 +1,26 @@
+{
+  "name": "smartethermostate",
+  "version": "1.0.0",
+  "description": "Integration, Smart-Data-Models-Standardisierung (NGSI-LD / Stellio) und Hausmeister-Steuerung fuer MClimate Vicki und dnt LW-eTRV LoRaWAN-Heizkoerperthermostate mit Node-RED.",
+  "private": true,
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build:flows": "node node-red/scripts/build-flows.js",
+    "dev": "node node-red/scripts/dev-server.js",
+    "test": "node --test tests/*.test.js",
+    "check": "sh -c 'for f in src/config/*.js src/uplink/*.js src/downlink/*.js src/scheduler/*.js src/demo/*.js src/ui/*.js node-red/scripts/*.js node-red/settings.example.js tests/*.js; do node --check \"$f\" || exit 1; done'"
+  },
+  "keywords": [
+    "lorawan",
+    "the-things-industries",
+    "node-red",
+    "stellio",
+    "ngsi-ld",
+    "smart-data-models",
+    "mclimate-vicki",
+    "dnt-lw-etrv"
+  ],
+  "license": "MIT"
+}

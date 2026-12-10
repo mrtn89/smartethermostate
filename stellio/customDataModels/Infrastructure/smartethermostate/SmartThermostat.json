@@ -1,0 +1,249 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$schemaVersion": "1.0.0",
+  "modelTags": "LoRaWAN, HVAC, SmartThermostat, MClimate, dnt",
+  "$id": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/smartethermostate/SmartThermostat",
+  "title": "SmartThermostat in a Smart City",
+  "description": "Harmonized NGSI-LD data model for LoRaWAN smart radiator thermostats (MClimate Vicki, dnt LW-eTRV, dnt LW-eTRV-C) based on Smart Data Models (Device, IndoorEnvironmentObserved, OCF OpenLevel) and Olpe Smart City conventions.",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "https://context.{{ DOMAIN }}/customContext/smartdatamodels-common-schema.jsonld#/definitions/GSMA-Commons"
+    },
+    {
+      "$ref": "https://context.{{ DOMAIN }}/customContext/smartdatamodels-common-schema.jsonld#/definitions/Location-Commons"
+    },
+    {
+      "$ref": "https://context.{{ DOMAIN }}/customContext/smartdatamodels-common-schema.jsonld#/definitions/PhysicalObject-Commons"
+    },
+    {
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "SmartThermostat"
+          ],
+          "description": "Property. NGSI Entity Type: It has to be SmartThermostat."
+        },
+        "dateObserved": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Property. Date and time of the observation in ISO 8601 UTC format."
+        },
+        "deviceId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Property. TTN/TTI end device identifier of the LoRaWAN thermostat."
+        },
+        "deviceEui": {
+          "type": "string",
+          "pattern": "^[0-9A-Fa-f]{16}$",
+          "description": "Property. 64-bit IEEE DevEUI of the LoRaWAN thermostat."
+        },
+        "applicationId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Property. TTN/TTI application identifier."
+        },
+        "brandName": {
+          "type": "string",
+          "description": "Property. Manufacturer brand name (e.g. MClimate or dnt)."
+        },
+        "modelName": {
+          "type": "string",
+          "description": "Property. Manufacturer model name (e.g. Vicki, LW-eTRV, or LW-eTRV-C)."
+        },
+        "hardwareVersion": {
+          "type": "string",
+          "description": "Property. Hardware version of the thermostat."
+        },
+        "firmwareVersion": {
+          "type": "string",
+          "description": "Property. Firmware or software version of the thermostat."
+        },
+        "deviceCategory": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Property. Device categories according to Smart Data Models Device (e.g. HVAC, sensor, actuator)."
+        },
+        "controlledProperty": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Property. Physical properties sensed or controlled by the thermostat."
+        },
+        "supportedProtocol": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Property. Supported communication protocols (e.g. lora)."
+        },
+        "controlledAsset": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Property. Rooms, buildings, or assets controlled by the thermostat."
+        },
+        "temperature": {
+          "type": "number",
+          "minimum": -40,
+          "maximum": 85,
+          "description": "Property. Current measured room temperature in degrees Celsius (unitCode CEL)."
+        },
+        "targetTemperature": {
+          "type": "number",
+          "minimum": 4,
+          "maximum": 40,
+          "description": "Property. Target setpoint room temperature in degrees Celsius (unitCode CEL)."
+        },
+        "relativeHumidity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Property. Relative humidity in percent from 0 to 100 (unitCode P1)."
+        },
+        "openLevel": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Property. Radiator valve openness in percent from 0 (closed) to 100 (fully open) (unitCode P1)."
+        },
+        "minTargetTemperature": {
+          "type": "number",
+          "minimum": 4,
+          "maximum": 40,
+          "description": "Property. Minimum allowed manual target temperature in degrees Celsius (unitCode CEL)."
+        },
+        "maxTargetTemperature": {
+          "type": "number",
+          "minimum": 4,
+          "maximum": 40,
+          "description": "Property. Maximum allowed manual target temperature in degrees Celsius (unitCode CEL)."
+        },
+        "operatingMode": {
+          "type": "string",
+          "enum": [
+            "online",
+            "auto",
+            "externalTemperature",
+            "manualTemperature",
+            "manualPosition",
+            "externalControl",
+            "emergency",
+            "frostProtection",
+            "boost",
+            "windowOpen",
+            "holiday"
+          ],
+          "description": "Property. Normalized current operating mode of the thermostat."
+        },
+        "childLock": {
+          "type": "boolean",
+          "description": "Property. True when local thermostat button/rotary controls are locked."
+        },
+        "openWindow": {
+          "type": "boolean",
+          "description": "Property. True when open-window detection is active."
+        },
+        "frostProtectionActive": {
+          "type": "boolean",
+          "description": "Property. True when frost protection / anti-freeze mode is active."
+        },
+        "batteryVoltage": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 6.0,
+          "description": "Property. Battery voltage in volts (unitCode VLT)."
+        },
+        "batteryLevel": {
+          "type": "number",
+          "oneOf": [
+            {
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "minimum": -1,
+              "maximum": -1
+            }
+          ],
+          "description": "Property. Normalized battery charge from 0.0 (empty) to 1.0 (full), or -1 if undetermined."
+        },
+        "lowBattery": {
+          "type": "boolean",
+          "description": "Property. True when the thermostat reports low battery."
+        },
+        "deviceState": {
+          "type": "string",
+          "enum": [
+            "ok",
+            "warning",
+            "error"
+          ],
+          "description": "Property. Normalized operational health state of the thermostat."
+        },
+        "activeFaults": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Property. List of currently active faults or warnings reported by the thermostat."
+        },
+        "mounted": {
+          "type": "boolean",
+          "description": "Property. True when the device backplate or battery cover is properly mounted/locked."
+        },
+        "motorPosition": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Property. Current valve actuator motor step position (Vicki)."
+        },
+        "motorRange": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Property. Calibrated valve actuator motor travel range in steps (Vicki)."
+        },
+        "rssi": {
+          "type": "number",
+          "description": "Property. Received signal strength indicator at the best gateway in dBm (unitCode DBM)."
+        },
+        "snr": {
+          "type": "number",
+          "description": "Property. Signal-to-noise ratio at the best gateway in dB (unitCode 2N)."
+        },
+        "receivingGatewayId": {
+          "type": "string",
+          "description": "Property. Gateway identifier that received the strongest signal for the last uplink."
+        },
+        "spreadingFactor": {
+          "type": "integer",
+          "minimum": 7,
+          "maximum": 12,
+          "description": "Property. LoRaWAN spreading factor used for the last uplink."
+        },
+        "frameCounter": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Property. LoRaWAN uplink frame counter (f_cnt)."
+        },
+        "fPort": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 223,
+          "description": "Property. LoRaWAN FPort of the last uplink message."
+        }
+      }
+    }
+  ],
+  "required": [
+    "id",
+    "type",
+    "dateObserved",
+    "deviceId"
+  ]
+}
