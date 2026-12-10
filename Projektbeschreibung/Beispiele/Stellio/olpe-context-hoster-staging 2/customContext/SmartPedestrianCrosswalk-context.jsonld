@@ -1,0 +1,23 @@
+{
+  "@context": {
+    "SmartPedestrianCrosswalk": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SmartPedestrianCrosswalk/SmartPedestrianCrosswalk",
+    "id": "@id",
+    "type": "@type",
+    "crosswalkType": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SmartPedestrianCrosswalk/SmartPedestrianCrosswalk-fields.jsonld#/definitions/crosswalkType",
+    "status": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SmartPedestrianCrosswalk/SmartPedestrianCrosswalk-fields.jsonld#/definitions/status",
+    "address": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SmartPedestrianCrosswalk/SmartPedestrianCrosswalk-fields.jsonld#/definitions/address",
+    "dateObserved": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SmartPedestrianCrosswalk/SmartPedestrianCrosswalk-fields.jsonld#/definitions/dateObserved",
+    "pillars": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SmartPedestrianCrosswalk/SmartPedestrianCrosswalk-fields.jsonld#/definitions/pillars",
+    "accessibilityFeatures": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SmartPedestrianCrosswalk/SmartPedestrianCrosswalk-fields.jsonld#/definitions/accessibilityFeatures",
+    "detectionMethod": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SmartPedestrianCrosswalk/SmartPedestrianCrosswalk-fields.jsonld#/definitions/detectionMethod",
+    "dayTimeCrossingsTotal": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SmartPedestrianCrosswalk/SmartPedestrianCrosswalk-fields.jsonld#/definitions/dayTimeCrossingsTotal",
+    "nightTimeCrossingsTotal": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SmartPedestrianCrosswalk/SmartPedestrianCrosswalk-fields.jsonld#/definitions/nightTimeCrossingsTotal",
+    "crossingsTotal": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SmartPedestrianCrosswalk/SmartPedestrianCrosswalk-fields.jsonld#/definitions/crossingsTotal",
+    "location": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SmartPedestrianCrosswalk/SmartPedestrianCrosswalk-fields.jsonld#/definitions/location",
+    "aggregationLevel": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SmartPedestrianCrosswalk/SmartPedestrianCrosswalk-fields.jsonld#/definitions/aggregationLevel"
+
+
+
+
+  }
+}

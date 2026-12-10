@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$schemaVersion": "0.3.0",
+  "modelTags": "Xibo, display, digital signage, status, infrastructure",
+  "$id": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays",
+  "title": "Xibo Displays schema",
+  "description": "Data model for Xibo digital signage displays, including identifiers, client and operating system details, storage statistics, original Xibo timestamps, content status and a derived online indicator. This schema describes flattened NGSI-LD attribute values (keyValues), not normalized Property wrappers or batch arrays. Missing attribute values are normalized to empty strings by the current producer.",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "https://context.{{ DOMAIN }}/customContext/smartdatamodels-common-schema.jsonld#/definitions/GSMA-Commons"
+    },
+    {
+      "$ref": "https://context.{{ DOMAIN }}/customContext/smartdatamodels-common-schema.jsonld#/definitions/Location-Commons"
+    },
+    {
+      "$ref": "https://context.{{ DOMAIN }}/customContext/smartdatamodels-common-schema.jsonld#/definitions/PhysicalObject-Commons"
+    },
+    {
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^urn:ngsi-ld:XiboDisplays:[1-9][0-9]*$",
+          "description": "Unique identifier of the Xibo display entity. Format: urn:ngsi-ld:XiboDisplays:<displayId>."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "XiboDisplays"
+          ],
+          "description": "Property. NGSI Entity type. It has to be XiboDisplays."
+        },
+        "displayId": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Property. Positive integer identifier assigned to the display by Xibo. Used to build the entity identifier."
+        },
+        "display": {
+          "type": "string",
+          "description": "Property. Display name configured in Xibo."
+        },
+        "lastAccessed": {
+          "type": "string",
+          "description": "Property. Last display access reported by Xibo. Offsetless values use YYYY-MM-DD HH:mm:ss and are interpreted in Europe/Berlin. The original string is preserved."
+        },
+        "clientAddress": {
+          "type": "string",
+          "description": "Property. Client network address reported by Xibo."
+        },
+        "macAddress": {
+          "type": "string",
+          "description": "Property. Client MAC address reported by Xibo."
+        },
+        "clientType": {
+          "type": "string",
+          "description": "Property. Client platform or player type reported by Xibo, for example windows or android."
+        },
+        "clientVersion": {
+          "type": "string",
+          "description": "Property. Player version reported by Xibo."
+        },
+        "clientCode": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": ""
+            }
+          ],
+          "description": "Property. Numeric player version code reported by Xibo. An empty string represents a missing value normalized by the current NGSI-LD producer."
+        },
+        "storageAvailableSpace": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": ""
+            }
+          ],
+          "description": "Property. Available client storage space in bytes. An empty string represents a missing value normalized by the current NGSI-LD producer."
+        },
+        "storageTotalSpace": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": ""
+            }
+          ],
+          "description": "Property. Total client storage space in bytes. An empty string represents a missing value normalized by the current NGSI-LD producer."
+        },
+        "displayGroupId": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": ""
+            }
+          ],
+          "description": "Property. Display group identifier reported by Xibo. An empty string represents a missing value normalized by the current NGSI-LD producer."
+        },
+        "deviceName": {
+          "type": "string",
+          "description": "Property. Client device name reported by Xibo. Missing values are normalized to an empty string in the current NGSI-LD producer."
+        },
+        "createdDt": {
+          "type": "string",
+          "description": "Property. Display creation date and time reported by Xibo. The original string is preserved; offsetless values are interpreted in Europe/Berlin."
+        },
+        "modifiedDt": {
+          "type": "string",
+          "description": "Property. Display modification date and time reported by Xibo. The original string is preserved; offsetless values are interpreted in Europe/Berlin."
+        },
+        "osVersion": {
+          "type": "string",
+          "description": "Property. Operating system version reported by the client."
+        },
+        "osSdk": {
+          "type": "string",
+          "description": "Property. Operating system SDK version reported by the client. Missing values are normalized to an empty string in the current NGSI-LD producer."
+        },
+        "storageAvailableSpaceFormatted": {
+          "type": "string",
+          "description": "Property. Human-readable available client storage space reported by Xibo, for example 36.61 GiB."
+        },
+        "storageTotalSpaceFormatted": {
+          "type": "string",
+          "description": "Property. Human-readable total client storage space reported by Xibo, for example 119.02 GiB."
+        },
+        "storagePercentage": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            {
+              "const": ""
+            }
+          ],
+          "description": "Property. Storage percentage reported by Xibo, expressed on a scale from 0 to 100. An empty string represents a missing value normalized by the current NGSI-LD producer."
+        },
+        "statusDescription": {
+          "type": "string",
+          "description": "Property. Display synchronization or content status description reported by Xibo. This is separate from the derived online status."
+        },
+        "online": {
+          "type": "boolean",
+          "description": "Property. Derived availability indicator, not a direct connectivity check. True only when lastAccessed is valid, not in the future, on the current Europe/Berlin calendar day, and at most 3600 seconds old. Otherwise false."
+        },
+        "dateObserved": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Property. Date and time of the display snapshot observation in ISO 8601 UTC format. The current producer uses fetchedAt, or its execution time when fetchedAt is absent."
+        }
+      }
+    }
+  ],
+  "required": [
+    "id",
+    "type"
+  ]
+}

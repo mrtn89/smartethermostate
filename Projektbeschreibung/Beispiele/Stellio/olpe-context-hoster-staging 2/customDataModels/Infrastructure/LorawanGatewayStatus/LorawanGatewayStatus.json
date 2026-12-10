@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$schemaVersion": "0.0.2",
+  "modelTags": "LoRaWAN, gateway, status, infrastructure",
+  "$id": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/LorawanGatewayStatus/LorawanGatewayStatus.json",
+  "title": "LoRaWAN Gateway Status schema",
+  "description": "Data model for reporting the communication status and message statistics of a LoRaWAN gateway. It includes gateway identifiers, uplink and downlink counters, transmission acknowledgment counters, round-trip-time statistics, optional message timestamps, and the gateway antenna location.",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "https://context.{{ DOMAIN }}/customContext/smartdatamodels-common-schema.jsonld#/definitions/GSMA-Commons"
+    },
+    {
+      "$ref": "https://context.{{ DOMAIN }}/customContext/smartdatamodels-common-schema.jsonld#/definitions/Location-Commons"
+    },
+    {
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "LorawanGatewayStatus"
+          ],
+          "description": "Property. NGSI Entity type. It has to be LorawanGatewayStatus"
+        },
+        "dateObserved": {
+          "type": "string",
+          "description": "Property. The date and time of this observation in ISO8601 UTC format."
+        },
+        "gatewayId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Property. Unique identifier of the LoRaWAN gateway used to build the entity identifier"
+        },
+        "gatewayEui": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Property. Original EUI-64 identifier of the LoRaWAN gateway"
+        },
+        "uplinkCount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Property. Total number of uplink messages received by the gateway"
+        },
+        "downlinkCount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Property. Total number of downlink messages transmitted by the gateway"
+        },
+        "txAcknowledgmentCount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Property. Total number of transmission acknowledgments received by the gateway"
+        },
+        "roundTripTimes": {
+          "type": "object",
+          "description": "Property. Round-trip-time statistics for communications with the gateway, expressed in seconds",
+          "properties": {
+            "min": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Minimum observed round-trip time in seconds"
+            },
+            "max": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Maximum observed round-trip time in seconds"
+            },
+            "median": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Median observed round-trip time in seconds"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Number of round-trip-time measurements included in the statistics"
+            }
+          },
+          "required": [
+            "min",
+            "max",
+            "median",
+            "count"
+          ],
+          "additionalProperties": false
+        },
+        "lastStatusReceivedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Property. Date and time when the most recent gateway status message was received, in ISO 8601 UTC format"
+        },
+        "lastUplinkReceivedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Property. Date and time when the most recent uplink message was received from the gateway, in ISO 8601 UTC format"
+        },
+        "lastDownlinkReceivedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Property. Date and time when the most recent downlink message was transmitted by the gateway, in ISO 8601 UTC format"
+        },
+        "lastTxAcknowledgmentReceivedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Property. Date and time when the most recent transmission acknowledgment was received from the gateway, in ISO 8601 UTC format"
+        },
+        "location": {
+          "$ref": "https://context.{{ DOMAIN }}/customContext/smartdatamodels-common-schema.jsonld#/definitions/Location-Commons/properties/location"
+        }
+      }
+    }
+  ],
+  "required": [
+    "id",
+    "type"
+  ]
+}

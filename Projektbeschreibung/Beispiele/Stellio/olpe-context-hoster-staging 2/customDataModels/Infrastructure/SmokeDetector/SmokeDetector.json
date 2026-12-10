@@ -1,0 +1,293 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$schemaVersion": "0.3.0",
+  "modelTags": "",
+  "$id": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SmokeDetector/SmokeDetector",
+  "title": "SmokeDetector in a Smart City",
+  "description": "LoRaWAN smoke detector (Hager / Seven-S TG563A) for buildings.",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "https://context.{{ DOMAIN }}/customContext/smartdatamodels-common-schema.jsonld#/definitions/GSMA-Commons"
+    },
+    {
+      "$ref": "https://context.{{ DOMAIN }}/customContext/smartdatamodels-common-schema.jsonld#/definitions/Location-Commons"
+    },
+    {
+      "$ref": "https://context.{{ DOMAIN }}/customContext/smartdatamodels-common-schema.jsonld#/definitions/PhysicalObject-Commons"
+    },
+    {
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "SmokeDetector"
+          ],
+          "description": "Property. NGSI Entity Type: It has to be SmokeDetector."
+        },
+        "deviceId": {
+          "type": "string",
+          "description": "TTN/TTI end device id of the smoke detector."
+        },
+        "deviceEui": {
+          "type": "string",
+          "description": "DevEUI of the smoke detector (64-bit EUI as hex string)."
+        },
+        "applicationId": {
+          "type": "string",
+          "description": "TTN/TTI application id the end device belongs to."
+        },
+        "serialNumber": {
+          "type": "string",
+          "description": "Manufacturer serial number (8 digits) of the smoke detector."
+        },
+        "productionDate": {
+          "type": "string",
+          "format": "date",
+          "description": "Production date of the device (format YYYY-MM-DD)."
+        },
+        "installationDate": {
+          "type": "string",
+          "format": "date",
+          "description": "Date of the first successful installation (format YYYY-MM-DD)."
+        },
+        "dateObserved": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Date and time of the last received uplink message."
+        },
+        "messageType": {
+          "type": "string",
+          "description": "Type of the last received telegram, e.g. PERIODIC, SMOKE_ALARM_EVENT or PERIODIC_WITH_ADDITIONAL_DATA."
+        },
+        "isEvent": {
+          "type": "boolean",
+          "description": "True if the last received telegram was triggered by an event instead of the periodic schedule."
+        },
+        "temperature": {
+          "type": "number",
+          "description": "Current ambient temperature measured by the device in degree Celsius."
+        },
+        "smokeAlarm": {
+          "type": "boolean",
+          "description": "Smoke alarm is active."
+        },
+        "lowBattery": {
+          "type": "boolean",
+          "description": "Battery is low. The product will continue to work for at least 30 days and has to be replaced."
+        },
+        "smokeChamberFailure": {
+          "type": "boolean",
+          "description": "Smoke detection function is no longer operational. The product has to be replaced."
+        },
+        "fouledSmokeChamber": {
+          "type": "boolean",
+          "description": "Smoke chamber is too fouled and smoke detection might not be operational."
+        },
+        "ultrasonicSensorFailure": {
+          "type": "boolean",
+          "description": "Check of the surrounding area (obstacle detection) is no longer operational."
+        },
+        "infraredSensorFailure": {
+          "type": "boolean",
+          "description": "Check of the air inlet is no longer operational."
+        },
+        "buzzerFailure": {
+          "type": "boolean",
+          "description": "Buzzer/horn is no longer operational. No sound alert can be generated in case of smoke."
+        },
+        "mounted": {
+          "type": "boolean",
+          "description": "Device is mounted on its mounting plate."
+        },
+        "brightnessDay": {
+          "type": "boolean",
+          "description": "High brightness detected. The device considers it daytime."
+        },
+        "temperatureOutOfRange": {
+          "type": "boolean",
+          "description": "Temperature is outside the range -10 to +50 degree Celsius."
+        },
+        "obstacleDetected": {
+          "type": "boolean",
+          "description": "An object too close to the detector disturbs the smoke detection. Intervention required."
+        },
+        "airInletCovered": {
+          "type": "boolean",
+          "description": "Something covers the air inlet grid. Intervention from an installer required."
+        },
+        "tooLongInactivity": {
+          "type": "boolean",
+          "description": "Buzzer and surrounding area checks stopped for more than 91 days. Installer intervention required."
+        },
+        "tooLongUnmounted": {
+          "type": "boolean",
+          "description": "Device removed from its mounting plate for more than 14 days. Intervention required."
+        },
+        "activeFaults": {
+          "type": "array",
+          "description": "List of currently active fault flags of the device.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "batteryVoltage": {
+          "type": "number",
+          "description": "Latest battery voltage in volts."
+        },
+        "configuration": {
+          "type": "object",
+          "description": "Radio configuration of the device (uplink periodicity and event flags).",
+          "properties": {
+            "periodicityHours": {
+              "type": "integer"
+            },
+            "additionalDataEnabled": {
+              "type": "boolean"
+            },
+            "obstructionEventEnabled": {
+              "type": "boolean"
+            },
+            "hardwareFailureEventEnabled": {
+              "type": "boolean"
+            },
+            "smokeEventEnabled": {
+              "type": "boolean"
+            }
+          }
+        },
+        "counters": {
+          "type": "object",
+          "description": "Lifetime counters of the device (alarms, errors, deactivations, mountings).",
+          "properties": {
+            "smokeAlarm": {
+              "type": "integer"
+            },
+            "testAlarm": {
+              "type": "integer"
+            },
+            "smokeError": {
+              "type": "integer"
+            },
+            "lowBattery": {
+              "type": "integer"
+            },
+            "smokeAlarmDeactivation": {
+              "type": "integer"
+            },
+            "faultDeactivation": {
+              "type": "integer"
+            },
+            "mounting": {
+              "type": "integer"
+            }
+          }
+        },
+        "runningTime": {
+          "type": "object",
+          "description": "Time elapsed since installation (value, unit and total seconds).",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "seconds": {
+              "type": "number"
+            }
+          }
+        },
+        "smokeAlarmTime": {
+          "type": "object",
+          "description": "Time elapsed in smoke alarm mode (value, unit and total seconds).",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "seconds": {
+              "type": "number"
+            }
+          }
+        },
+        "testAlarmTime": {
+          "type": "object",
+          "description": "Time elapsed in alarm test (value, unit and total seconds).",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "seconds": {
+              "type": "number"
+            }
+          }
+        },
+        "faultTime": {
+          "type": "object",
+          "description": "Time elapsed in error state (value, unit and total seconds).",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "seconds": {
+              "type": "number"
+            }
+          }
+        },
+        "energyUsagePercent": {
+          "type": "number",
+          "description": "Percentage of energy consumed by alarms and test alarms based on standard usage reference."
+        },
+        "lightGuideDirtiness": {
+          "type": "number",
+          "description": "Amount of pollution that adheres to the light guide."
+        },
+        "foulingSmokeChamberPercent": {
+          "type": "number",
+          "description": "Percentage of pollution in the smoke chamber. FouledSmokeChamber is set above 90."
+        },
+        "minTemperature": {
+          "type": "number",
+          "description": "Lowest temperature measured by the device in degree Celsius."
+        },
+        "maxTemperature": {
+          "type": "number",
+          "description": "Highest temperature measured by the device in degree Celsius."
+        },
+        "distanceThresholdCm": {
+          "type": "number",
+          "description": "Object detection distance chosen during installation in centimetres (10 to 50)."
+        },
+        "rssi": {
+          "type": "number",
+          "description": "Received signal strength indicator of the last uplink at the receiving gateway in dBm."
+        },
+        "snr": {
+          "type": "number",
+          "description": "Signal-to-noise ratio of the last uplink at the receiving gateway in dB."
+        },
+        "receivingGatewayId": {
+          "type": "string",
+          "description": "TTN/TTI gateway id that received the last uplink."
+        },
+        "spreadingFactor": {
+          "type": "integer",
+          "description": "Spreading factor used for the last uplink."
+        }
+      }
+    }
+  ],
+  "required": [
+    "id",
+    "type"
+  ]
+}

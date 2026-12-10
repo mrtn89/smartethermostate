@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$schemaVersion": "0.3.0",
+  "modelTags": "",
+  "$id": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SmartPedestrianCrosswalk/SmartPedestrianCrosswalk",
+  "title": "SmartPedestrianCrosswalk in a Smart City",
+  "description": "SafeXone Laser Crosswalk for more pedestrian safety.",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "https://context.{{ DOMAIN }}/customContext/smartdatamodels-common-schema.jsonld#/definitions/GSMA-Commons"
+    },
+    {
+      "$ref": "https://context.{{ DOMAIN }}/customContext/smartdatamodels-common-schema.jsonld#/definitions/Location-Commons"
+    },
+    {
+      "$ref": "https://context.{{ DOMAIN }}/customContext/smartdatamodels-common-schema.jsonld#/definitions/PhysicalObject-Commons"
+    },
+    {
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "SmartPedestrianCrosswalk"
+          ],
+          "description": "Property. NGSI Entity Type: It has to be SmartPedestrianCrosswalk."
+        },
+      "crosswalkType": {
+        "type": "string",
+        "description": "The type or category of the pedestrian crosswalk, indicating its physical or technological design."
+      },
+      "status": {
+        "type": "string",
+        "description": "The current operational status of the crosswalk system."
+      },
+      "address": {
+        "$ref": "https://context.{{ DOMAIN }}/customContext/smartdatamodels-common-schema.jsonld#/definitions/Location-Commons/properties/address"
+      },
+      "dateObserved": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last reported time of observation"
+        },
+      "pillars": {
+        "type": "array",
+        "description": "The number of poles in which the sensors of the crosswalk system are installed and their measured crossing data.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "pillarId": {
+              "type": "number",
+              "description": "Id of the measuring pillar"
+            },
+            "dayTimeCrossings": {
+              "type": "number",
+              "description": "total number of crossings for the day."
+            },
+            "nightTimeCrossings": {
+              "type": "number",
+              "description": "total number of crossings for the night."
+            },
+            "voltage": {
+              "type": "number",
+              "description": "current voltage"
+            }
+          }
+        }
+      },
+      "accessibilityFeatures": {
+        "type": "array",
+        "description": "A list of accessibility features available at this crosswalk.",
+        "items": {
+          "type": "string",
+          "enum": [
+            "tactileGuidance",
+            "acousticSignal",
+            "visualSignal",
+            "pushButton",
+            "countdownTimer",
+            "wheelchairAccessible"
+          ]
+        }
+      },
+      "detectionMethod": {
+        "type": "string",
+        "description": "The technology or method used to detect pedestrians and enhance their visibility at the crosswalk for approaching drivers.",
+        "enum": ["laser", "laserLightCarpet", "PIR", "lidar", "radar", "thermalCamera", "videoCamera", "none"]
+      },
+      "dayTimeCrossingsTotal": {
+        "type": "number",
+        "description": "The total number of pedestrian crossings recorded during daytime hours within the observed period."
+      },
+      "nightTimeCrossingsTotal": {
+        "type": "number",
+        "description": "The total number of pedestrian crossings recorded during nighttime hours within the observed period."
+      },
+      "crossingsTotal": {
+        "type": "number",
+        "description": "The total number of pedestrian crossings recorded across all hours (daytime + nighttime) within the observed period."
+      },
+      "location": {
+            "$ref": "https://context.{{ DOMAIN }}/customContext/smartdatamodels-common-schema.jsonld#/definitions/Location-Commons/properties/location"
+          },
+      "aggregationLevel": {
+        "type": "string",
+        "description": "The time granularity at which the crossing count data has been aggregated."
+      }  
+    }
+}
+  ],
+  "required": [
+    "id",
+    "type"
+  ]
+
+}

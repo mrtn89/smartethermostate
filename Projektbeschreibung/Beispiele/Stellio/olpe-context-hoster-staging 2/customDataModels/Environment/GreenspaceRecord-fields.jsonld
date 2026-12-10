@@ -1,0 +1,14 @@
+{
+    "$schema": "http://json-schema.org/schema#",
+    "$id": "https://context.{{ DOMAIN }}/customDataModels/Environment/GreenspaceRecord-fields.jsonld",
+    "title": "Terms included into the Smart Data Models",
+    "definitions": {
+      "id": "Unique identifier of the entity",
+      "type": "NGSI Entity type. It has to be GreenspaceRecord",
+      "name": "simple name of the sensor like sc01",
+      "soilMoistureEc": "The observed soild moisture measured as Electrical Conductivity, EC in units of Siemens per meter (S/m)",
+      "soilTemperature": "The observed soil temperature in Celsius degrees. Units:'degrees Celsius'",
+      "soilMoistureVwc": "The observed soil moisture measured as Volumetric Water Content, VWC (percentage, expressed in parts per one)",
+      "dateObserved": "The date and time of this observation in ISO8601 UTCformat"
+    }
+  }

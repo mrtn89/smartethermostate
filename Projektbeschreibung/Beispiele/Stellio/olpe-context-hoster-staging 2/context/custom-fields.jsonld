@@ -1,0 +1,7 @@
+{
+    "$schema": "http://json-schema.org/schema#",
+    "$id": "https://context.{{ DOMAIN }}/custom-fields.jsonld",
+    "title": "Terms included into the Smart Data Models ",
+    "definitions": {
+    }
+}

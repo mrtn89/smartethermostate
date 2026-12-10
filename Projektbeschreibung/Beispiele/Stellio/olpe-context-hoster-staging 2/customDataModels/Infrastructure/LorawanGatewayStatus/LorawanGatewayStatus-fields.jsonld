@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/schema#",
+  "$id": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/LorawanGatewayStatus/LorawanGatewayStatus-fields.jsonld",
+  "title": "Terms included into the LorawanGatewayStatus Smart Data Model.",
+  "definitions": {
+    "id": "Unique identifier of the LoRaWAN gateway status entity.",
+    "type": "NGSI Entity type. It has to be LorawanGatewayStatus.",
+    "dateObserved": "The date and time of this observation in ISO8601 UTC format.",
+    "gatewayId": "Unique identifier of the LoRaWAN gateway used to build the entity identifier.",
+    "gatewayEui": "Original EUI-64 identifier of the LoRaWAN gateway.",
+    "uplinkCount": "Total number of uplink messages received by the gateway.",
+    "downlinkCount": "Total number of downlink messages transmitted by the gateway.",
+    "txAcknowledgmentCount": "Total number of transmission acknowledgments received by the gateway.",
+    "roundTripTimes": "Object containing round-trip-time statistics for communications with the gateway, expressed in seconds.",
+    "min": "Minimum observed round-trip time in seconds.",
+    "max": "Maximum observed round-trip time in seconds.",
+    "median": "Median observed round-trip time in seconds.",
+    "count": "Number of round-trip-time measurements included in the statistics.",
+    "lastStatusReceivedAt": "Date and time when the most recent gateway status message was received.",
+    "lastUplinkReceivedAt": "Date and time when the most recent uplink message was received from the gateway.",
+    "lastDownlinkReceivedAt": "Date and time when the most recent downlink message was transmitted by the gateway.",
+    "lastTxAcknowledgmentReceivedAt": "Date and time when the most recent transmission acknowledgment was received from the gateway.",
+    "location": "GeoJSON location of the LoRaWAN gateway antenna, represented as a Point with longitude and latitude coordinates."
+  }
+}

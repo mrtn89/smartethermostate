@@ -1,0 +1,21 @@
+{
+    "$schema": "http://json-schema.org/schema#",
+    "$id": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SmartPedestrianCrosswalk/SmartPedestrianCrosswalk-fields.jsonld",
+    "title": "Terms included into the Smart Data Models.",
+    "definitions": {
+      "id": "Unique identifier of the entity.",
+      "type": "NGSI Entity type. It has to be SmartPedestrianCrosswalk.",
+      "crosswalkType": "The type or category of the pedestrian crosswalk, indicating its physical or technological design.",
+      "status": "The current operational status of the crosswalk system.",
+      "address": "The address where the crosswalk is located.",
+      "dateObserved": "The date and time at which the reported data or observation was recorded, in ISO 8601 format.",
+      "pillars": "The number of poles in which the sensors of the crosswalk system are installed and their measured crossing data.",
+      "accessibilityFeatures": "A list of accessibility features available at this crosswalk.",
+      "detectionMethod": "The technology or method used to detect pedestrians and enhance their visibility at the crosswalk for approaching drivers.",
+      "dayTimeCrossingsTotal": "The total number of pedestrian crossings recorded during daytime hours within the observed period.",
+      "nightTimeCrossingsTotal": "The total number of pedestrian crossings recorded during nighttime hours within the observed period.",
+      "crossingsTotal": "The total number of pedestrian crossings recorded across all hours (daytime + nighttime) within the observed period.",
+      "location": "The geographic coordinates (GeoJSON Point) representing the precise physical location of the crosswalk (longitude, latitude).",
+      "aggregationLevel": "The time granularity at which the crossing count data has been aggregated."
+  }
+}

@@ -1,0 +1,133 @@
+{
+  "name": "as.up.data.normalize.warning",
+  "time": "2026-11-13T11:01:25.166302091Z",
+  "identifiers": [
+    {
+      "device_ids": {
+        "device_id": "gs-hohen-thermostat-64",
+        "application_ids": {
+          "application_id": "smarte-thermostate"
+        },
+        "dev_eui": "70B3D52DD3040167",
+        "join_eui": "70B3D52DD3000000"
+      }
+    }
+  ],
+  "data": {
+    "@type": "type.googleapis.com/ttn.lorawan.v3.ApplicationUplink",
+    "session_key_id": "AaHUkZg1pXBKILXp1WUepQ==",
+    "f_port": 2,
+    "f_cnt": 1,
+    "frm_payload": "BChGEgoVBR5CABgBGwAdAhikADYMAAA9AgAAQApeAAAAFWAAYgBmAACBFahvAAAA8BA=",
+    "decoded_payload": {
+      "antiFreezeProtection": false,
+      "attachedBackplate": false,
+      "batteryVoltage": 3.5,
+      "brokenSensor": false,
+      "calibrationFailed": false,
+      "childLock": false,
+      "deviceVersions": {
+        "hardware": 28,
+        "software": 46
+      },
+      "highMotorConsumption": false,
+      "integralGain": "1.00000",
+      "keepAliveTime": 10,
+      "lowMotorConsumption": false,
+      "motorPosition": 0,
+      "motorRange": 0,
+      "openWindow": false,
+      "operationalMode": 1,
+      "perceiveAsOnline": true,
+      "piRunPeriod": 10,
+      "reason": 81,
+      "relativeHumidity": 43.36,
+      "sensorTemperature": 24.65,
+      "targetTemperature": 21,
+      "targetTemperatureFloat": 21,
+      "tempHysteresis": 0,
+      "temperatureRangeSettings": {
+        "max": 0,
+        "min": 96
+      },
+      "uplinkType": 0,
+      "valveOpenness": 0,
+      "watchDogParams": {
+        "wdpC": 2,
+        "wdpUc": 24
+      }
+    },
+    "normalized_payload": [
+      {
+        "air": {
+          "relativeHumidity": 43.36,
+          "temperature": 24.65
+        },
+        "battery": 3.5
+      }
+    ],
+    "normalized_payload_warnings": [
+      "perceiveAsOnline: true"
+    ],
+    "rx_metadata": [
+      {
+        "gateway_ids": {
+          "gateway_id": "scoe16-inga-archiv",
+          "eui": "24E124FFFEFD3B2A"
+        },
+        "time": "2026-11-13T11:01:24.689Z",
+        "timestamp": 828988060,
+        "rssi": -100,
+        "channel_rssi": -100,
+        "snr": -20.5,
+        "frequency_offset": "4929",
+        "uplink_token": "CiAKHgoSc2NvZTE2LWluZ2EtYXJjaGl2Eggk4ST//v07KhCctaWLAxoMCITc29cGEN/zwccDIODip5yQ/QgqDAiE3NvXBhDAnMXIAg==",
+        "channel_index": 5,
+        "gps_time": "2026-11-13T11:01:24.689Z",
+        "received_at": "2026-11-13T11:01:24.842198222Z"
+      }
+    ],
+    "settings": {
+      "data_rate": {
+        "lora": {
+          "bandwidth": 125000,
+          "spreading_factor": 12,
+          "coding_rate": "4/5"
+        }
+      },
+      "frequency": "867500000",
+      "timestamp": 828988060,
+      "time": "2026-11-13T11:01:24.689Z"
+    },
+    "received_at": "2026-11-13T11:01:24.955993160Z",
+    "consumed_airtime": "2.793472s",
+    "version_ids": {
+      "brand_id": "mclimate",
+      "model_id": "vicki",
+      "hardware_version": "2.6",
+      "firmware_version": "4.3",
+      "band_id": "EU_863_870"
+    },
+    "network_ids": {
+      "net_id": "000013",
+      "ns_id": "EC656E0000101D0A",
+      "tenant_id": "kreisstadtolpe",
+      "cluster_id": "eu1",
+      "cluster_address": "eu1.cloud.thethings.industries",
+      "tenant_address": "kreisstadtolpe.eu1.cloud.thethings.industries"
+    }
+  },
+  "correlation_ids": [
+    "gs:uplink:01M7A93GTVG1SQJTV7GBQ6GSVR"
+  ],
+  "origin": "ip-10-23-12-251.eu-west-1.compute.internal",
+  "context": {
+    "tenant-id": "Cg5rcmVpc3N0YWR0b2xwZQ=="
+  },
+  "visibility": {
+    "rights": [
+      "RIGHT_APPLICATION_TRAFFIC_READ"
+    ]
+  },
+  "unique_id": "01M7A93H1E4HH1GM0H4RVRJ5T2"
+}

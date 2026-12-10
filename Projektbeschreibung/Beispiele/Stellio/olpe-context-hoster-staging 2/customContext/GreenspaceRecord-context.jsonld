@@ -1,0 +1,12 @@
+{
+    "@context": {
+      "GreenspaceRecord": "https://context.{{ DOMAIN }}/customDataModels/Environment/GreenspaceRecord",
+      "id": "@id",
+      "type": "@type",
+      "name": "https://context.{{ DOMAIN }}/customDataModels/Environment/GreenspaceRecord-fields.jsonld#/definitions/name",
+      "soilMoistureEc": "https://context.{{ DOMAIN }}/customDataModels/Environment/GreenspaceRecord-fields.jsonld#/definitions/soilMoistureEc",
+      "soilTemperature": "https://context.{{ DOMAIN }}/customDataModels/Environment/GreenspaceRecord-fields.jsonld#/definitions/soilTemperature",
+      "soilMoistureVwc": "https://context.{{ DOMAIN }}/customDataModels/Environment/GreenspaceRecord-fields.jsonld#/definitions/soilMoistureVwc",
+      "dateObserved": "https://context.{{ DOMAIN }}/customDataModels/Environment/GreenspaceRecord-fields.jsonld#/definitions/dateObserved"
+    }
+  }

@@ -1,0 +1,17 @@
+{
+    "$schema": "http://json-schema.org/schema#",
+    "$id": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/MoodButton/MoodButton-fields.jsonld",
+    "title": "Terms included into the Smart Data Models",
+    "definitions": {
+      "id": "Unique identifier of the entity",
+      "type": "NGSI Entity type. It has to be MoodButton",
+      "name": "Device name",
+      "dateObserved": "observed time.",
+      "batteryVoltage":"latest battery voltage",
+      "a": "Number of satisfied people.",
+      "b": "Number of somewhat satisfied people.",
+      "c": "Number of neutral people.",
+      "d": "Number of somewhat dissatisfied people.",
+      "e": "Number of dissatisfied people."
+    }
+  }

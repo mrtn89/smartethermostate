@@ -1,0 +1,27 @@
+{
+  "@context": {
+    "WasteContainer": "https://context.{{ DOMAIN }}/customDataModels/WasteContainer/WasteContainer",
+    "id": "@id",
+    "type": "@type",
+    "serialNumber":"https://context.{{ DOMAIN }}/customDataModels/WasteContainer/WasteContainer-fields.jsonld#/definitions/serialNumber",
+    "address":"https://context.{{ DOMAIN }}/customDataModels/WasteContainer/WasteContainer-fields.jsonld#/definitions/address",
+    "name":"https://context.{{ DOMAIN }}/customDataModels/WasteContainer/WasteContainer-fields.jsonld#/definitions/name",
+    "category":"https://context.{{ DOMAIN }}/customDataModels/WasteContainer/WasteContainer-fields.jsonld#/definitions/category",
+    "storedWasteOrigin":"https://context.{{ DOMAIN }}/customDataModels/WasteContainer/WasteContainer-fields.jsonld#/definitions/storedWasteOrigin",
+    "location":"https://context.{{ DOMAIN }}/customDataModels/WasteContainer/WasteContainer-fields.jsonld#/definitions/location",
+    "dateLastEmptying":"https://context.{{ DOMAIN }}/customDataModels/WasteContainer/WasteContainer-fields.jsonld#/definitions/dateLastEmptying",
+    "createdDate":"https://context.{{ DOMAIN }}/customDataModels/WasteContainer/WasteContainer-fields.jsonld#/definitions/createdDate",
+    "dateObserved":"https://context.{{ DOMAIN }}/customDataModels/WasteContainer/WasteContainer-fields.jsonld#/definitions/dateObserved",
+    "dateServiceStarted":"https://context.{{ DOMAIN }}/customDataModels/WasteContainer/WasteContainer-fields.jsonld#/definitions/dateServiceStarted",
+    "scmStatus":"https://context.{{ DOMAIN }}/customDataModels/WasteContainer/WasteContainer-fields.jsonld#/definitions/scmStatus",
+    "binId":"https://context.{{ DOMAIN }}/customDataModels/WasteContainer/WasteContainer-fields.jsonld#/definitions/binId",
+    "binLoggedTime":"https://context.{{ DOMAIN }}/customDataModels/WasteContainer/WasteContainer-fields.jsonld#/definitions/binLoggedTime",
+    "temperature":"https://context.{{ DOMAIN }}/customDataModels/WasteContainer/WasteContainer-fields.jsonld#/definitions/temperature",
+    "fillingLevel":"https://context.{{ DOMAIN }}/customDataModels/WasteContainer/WasteContainer-fields.jsonld#/definitions/fillingLevel",
+    "batteryPercentage":"https://context.{{ DOMAIN }}/customDataModels/WasteContainer/WasteContainer-fields.jsonld#/definitions/batteryPercentage",
+    "solarCharge":"https://context.{{ DOMAIN }}/customDataModels/WasteContainer/WasteContainer-fields.jsonld#/definitions/solarCharge",
+    "numberOfThrowins":"https://context.{{ DOMAIN }}/customDataModels/WasteContainer/WasteContainer-fields.jsonld#/definitions/numberOfThrowins",
+    "numberOfPressings":"https://context.{{ DOMAIN }}/customDataModels/WasteContainer/WasteContainer-fields.jsonld#/definitions/numberOfPressings",
+    "binFullnessThreshold":"https://context.{{ DOMAIN }}/customDataModels/WasteContainer/WasteContainer-fields.jsonld#/definitions/binFullnessThreshold"
+  }
+}

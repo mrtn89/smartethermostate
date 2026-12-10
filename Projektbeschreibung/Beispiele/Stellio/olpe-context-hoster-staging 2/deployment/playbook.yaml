@@ -1,0 +1,12 @@
+---
+- name: Setup ContextHoster
+  hosts: localhost
+  gather_facts: false
+
+  tasks:
+    - name: Iterate tenants and deploy each
+      include_tasks: deploy-tenants.yml
+      loop: "{{ inv_tenants }}"
+      loop_control:
+        loop_var: tenant
+      when: tenant.context_hoster.enable

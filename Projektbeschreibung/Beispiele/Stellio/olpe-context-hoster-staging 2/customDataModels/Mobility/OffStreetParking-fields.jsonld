@@ -1,0 +1,13 @@
+{
+    "$schema": "http://json-schema.org/schema#",
+    "$id": "https://context.{{ DOMAIN }}/customDataModels/Mobility/OffStreetParking-fields.jsonld",
+    "title": "Terms included into the Smart Data Models",
+    "definitions": {
+      "id": "Unique identifier of the entity",
+      "type": "NGSI Entity type. It has to be OffStreetParking",
+      "totalSpotNumber": "The total number of spots offered by this parking site.",
+      "occupiedSpotNumber": "Number of parking spots occupied",
+      "extraSpotNumber": "The number free spots available",
+      "observationDateTime": "The date and time of this observation in ISO8601 UTCformat"
+    }
+  }

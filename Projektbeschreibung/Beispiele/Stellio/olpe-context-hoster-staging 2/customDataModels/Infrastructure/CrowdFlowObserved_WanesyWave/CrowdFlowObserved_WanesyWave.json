@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$schemaVersion": "0.0.3",
+  "modelTags": "",
+  "$id": "https://context.{{ DOMAIN }}/CustomDataModels/Infrastructure/CrowdFlowObserved_WanesyWave/CrowdFlowObserved_WanesyWave",
+  "title": "Smart Data Models - Crowd flow observed schema",
+  "description": "CrowdFlowObserved_WanesyWave",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "https://context.{{ DOMAIN }}/CustomDataModels/smartdatamodels-schema.json#/definitions/GSMA-Commons"
+    },
+    {
+      "$ref": "https://context.{{ DOMAIN }}/CustomDataModels/smartdatamodels-schema.json#/definitions/Location-Commons"
+    },
+    {
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "CrowdFlowObserved_WanesyWave"
+          ],
+          "description": "Property. NGSI Entity type. It has to be CrowdFlowObserved_WanesyWave"
+        },
+        "refRoadSegment": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "pattern": "^[\\w\\-\\.\\{\\}\\$\\+\\*\\[\\]`|~^@!,:\\\\]+$",
+              "description": "Property. Identifier format of any NGSI entity"
+            },
+            {
+              "type": "string",
+              "format": "uri",
+              "description": "Property. Identifier format of any NGSI entity"
+            }
+          ],
+          "description": "Relationship. Concerned road segment on which the observation has been made. Model:'https://schema.org/URL'"
+        },
+        "dateObserved": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Property. The date and time of this observation in ISO8601 UTC format. It can be represented by an specific time instant or by an ISO8601 interval. As a workaround for the lack of support of Orion Context Broker for datetime intervals, it can be used two separate attributes: `dateObservedFrom`, `dateObservedTo`. Model:'https://schema.org/URL'"
+        },
+        "name": {
+          "type": "string",
+          "description": "Location name like 'Olpe AKtiv'"
+        },
+        "location": {
+            "$ref": "https://context.{{ DOMAIN }}/customContext/smartdatamodels-common-schema.jsonld#/definitions/Location-Commons/properties/location"
+          },
+        "peopleCount": {
+          "type": "number",
+          "description": "Total amount of wifi end devices measured."
+        },
+        "interval": {
+          "type": "number",
+          "description": "Interval in minutes for every calculated output."
+        },
+        "newmac": {
+          "type": "number",
+          "description": "Total amount of new Mac addresses since last measurement"
+        },
+        "removedmac": {
+          "type": "number",
+          "description": "Total amount of Mac addresses which where removed since last measurement"
+        },
+        "rssi0_9": {
+          "type": "number",
+          "description": "Total amount of devices with an RSSI between 0 and -9"
+        },
+        "rssi10_19": {
+          "type": "number",
+          "description": "Total amount of devices with an RSSI between -10 and -19"
+        },
+        "rssi20_29": {
+          "type": "number",
+          "description": "Total amount of devices with an RSSI between -20 and -29"
+        },
+        "rssi30_39": {
+          "type": "number",
+          "description": "Total amount of devices with an RSSI between -30 and -39"
+        },
+        "rssi40_49": {
+          "type": "number",
+          "description": "Total amount of devices with an RSSI between -40 and -49"
+        },
+        "rssi50_59": {
+          "type": "number",
+          "description": "Total amount of devices with an RSSI between -50 and -59"
+        },
+        "rssi60_69": {
+          "type": "number",
+          "description": "Total amount of devices with an RSSI between -60 and -69"
+        },
+        "rssi70_79": {
+          "type": "number",
+          "description": "Total amount of devices with an RSSI between -70 and -79"
+        },
+        "rssi80_89": {
+          "type": "number",
+          "description": "Total amount of devices with an RSSI between -80 and -89"
+        },
+        "rssi90_99": {
+          "type": "number",
+          "description": "Total amount of devices with an RSSI between -90 and -99"
+        }
+
+      }
+    }
+  ],
+  "required": [
+    "id",
+    "type",
+    "dateObserved"
+  ]
+}

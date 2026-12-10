@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/schema#",
+  "$id": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays-fields.json",
+  "title": "Terms included in the Xibo Displays Smart Data Model.",
+  "description": "Term documentation used as the IRI target of the XiboDisplays JSON-LD context. The definitions contain documentation strings; this file is not a JSON Schema validation document.",
+  "definitions": {
+    "id": "Unique identifier of the Xibo display entity. Format: urn:ngsi-ld:XiboDisplays:<displayId>.",
+    "type": "NGSI Entity type. It has to be XiboDisplays.",
+    "displayId": "Positive integer identifier assigned to the display by Xibo. Used to build the entity identifier.",
+    "display": "Display name configured in Xibo.",
+    "lastAccessed": "Last display access reported by Xibo. Offsetless values use YYYY-MM-DD HH:mm:ss and are interpreted in Europe/Berlin. The original string is preserved.",
+    "clientAddress": "Client network address reported by Xibo.",
+    "macAddress": "Client MAC address reported by Xibo.",
+    "clientType": "Client platform or player type reported by Xibo, for example windows or android.",
+    "clientVersion": "Player version reported by Xibo.",
+    "clientCode": "Numeric player version code reported by Xibo.",
+    "storageAvailableSpace": "Available client storage space in bytes.",
+    "storageTotalSpace": "Total client storage space in bytes.",
+    "displayGroupId": "Display group identifier reported by Xibo.",
+    "deviceName": "Client device name reported by Xibo. Missing values are normalized to an empty string in the current NGSI-LD producer.",
+    "createdDt": "Display creation date and time reported by Xibo. The original string is preserved; offsetless values are interpreted in Europe/Berlin.",
+    "modifiedDt": "Display modification date and time reported by Xibo. The original string is preserved; offsetless values are interpreted in Europe/Berlin.",
+    "osVersion": "Operating system version reported by the client.",
+    "osSdk": "Operating system SDK version reported by the client. Missing values are normalized to an empty string in the current NGSI-LD producer.",
+    "storageAvailableSpaceFormatted": "Human-readable available client storage space reported by Xibo, for example 36.61 GiB.",
+    "storageTotalSpaceFormatted": "Human-readable total client storage space reported by Xibo, for example 119.02 GiB.",
+    "storagePercentage": "Storage percentage reported by Xibo, expressed on a scale from 0 to 100.",
+    "statusDescription": "Display synchronization or content status description reported by Xibo. This is separate from the derived online status.",
+    "online": "Derived availability indicator, not a direct connectivity check. True only when lastAccessed is valid, not in the future, on the current Europe/Berlin calendar day, and at most 3600 seconds old. Otherwise false.",
+    "dateObserved": "Date and time of the display snapshot observation in ISO 8601 UTC format. The current producer uses fetchedAt, or its execution time when fetchedAt is absent."
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "@context": {
+    "ItemFlowObserved": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/ItemFlowObserved/ItemFlowObserved",
+    "id": "@id",
+    "type": "@type",
+    "dateObserved": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/ItemFlowObserved/ItemFlowObserved-fields.jsonld#/definitions/dateObserved",
+    "laneDirection": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/ItemFlowObserved/ItemFlowObserved-fields.jsonld#/definitions/laneDirection",
+    "lane": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/ItemFlowObserved/ItemFlowObserved-fields.jsonld#/definitions/lane",
+    "Speed": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/ItemFlowObserved/ItemFlowObserved-fields.jsonld#/definitions/Speed",
+    "Length": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/ItemFlowObserved/ItemFlowObserved-fields.jsonld#/definitions/Length",
+    "dateObservedFrom": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/ItemFlowObserved/ItemFlowObserved-fields.jsonld#/definitions/dateObservedFrom",
+    "dateObservedTo": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/ItemFlowObserved/ItemFlowObserved-fields.jsonld#/definitions/dateObservedTo",
+    "itemType": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/ItemFlowObserved/ItemFlowObserved-fields.jsonld#/definitions/itemType",
+    "SoundLevel": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/ItemFlowObserved/ItemFlowObserved-fields.jsonld#/definitions/SoundLevel",
+    "intensity": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/ItemFlowObserved/ItemFlowObserved-fields.jsonld#/definitions/intensity",
+    "location": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/ItemFlowObserved/ItemFlowObserved-fields.jsonld#/definitions/location"
+  }
+}

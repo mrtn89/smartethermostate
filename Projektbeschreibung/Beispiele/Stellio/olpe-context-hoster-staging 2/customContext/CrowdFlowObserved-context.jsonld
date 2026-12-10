@@ -1,0 +1,15 @@
+{
+    "@context": {
+      "CrowdFlowObserved": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/CrowdFlowObserved/CrowdFlowObserved",
+      "id": "@id",
+      "type": "@type",
+      "name": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/CrowdFlowObserved/CrowdFlowObserved-fields.jsonld#/definitions/name",
+      "location":"https://context.{{ DOMAIN }}/customDataModels/Infrastructure/CrowdFlowObserved/CrowdFlowObserved-fields.jsonld#/definitions/location",
+      "dateObserved": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/CrowdFlowObserved/CrowdFlowObserved-fields.jsonld#/definitions/dateObserved",
+      "batteryVoltage":"https://context.{{ DOMAIN }}/customDataModels/Infrastructure/CrowdFlowObserved/CrowdFlowObserved-fields.jsonld#/definitions/batteryVoltage",
+      "counter_a":"https://context.{{ DOMAIN }}/customDataModels/Infrastructure/CrowdFlowObserved/CrowdFlowObserved-fields.jsonld#/definitions/counter_a",
+      "counter_b":"https://context.{{ DOMAIN }}/customDataModels/Infrastructure/CrowdFlowObserved/CrowdFlowObserved-fields.jsonld#/definitions/counter_b",
+      "total_counter_a":"https://context.{{ DOMAIN }}/customDataModels/Infrastructure/CrowdFlowObserved/CrowdFlowObserved-fields.jsonld#/definitions/total_counter_a",
+      "total_counter_b":"https://context.{{ DOMAIN }}/customDataModels/Infrastructure/CrowdFlowObserved/CrowdFlowObserved-fields.jsonld#/definitions/total_counter_b"
+    }
+  }

@@ -1,0 +1,16 @@
+{
+    "$schema": "http://json-schema.org/schema#",
+    "$id": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SignalStrength/SignalStrength-fields.jsonld",
+    "title": "Terms included into the Smart Data Models",
+    "definitions": {
+      "id": "Unique identifier of the entity",
+      "type": "NGSI Entity type. It has to be SignalStrength",
+      "dateObserved": "observed time.",
+      "temperature": "Temperature of the environment.",
+      "location": "Geo Location of the sensor",
+      "rssi": "The current value of Received Signal Strength Indicator.",
+      "gateway_id": "Gatway used for the rssi measurement",
+      "all_gateways": "Gateways that can be accessed during Sensor measurement."
+
+    }
+  }

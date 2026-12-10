@@ -1,0 +1,235 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$schemaVersion": "0.3.0",
+  "modelTags": "",
+  "$id": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl",
+  "title": "PestControl in a Smart City",
+  "description": "Humane rat trap",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "https://context.{{ DOMAIN }}/customContext/smartdatamodels-common-schema.jsonld#/definitions/GSMA-Commons"
+    },
+    {
+      "$ref": "https://context.{{ DOMAIN }}/customContext/smartdatamodels-common-schema.jsonld#/definitions/Location-Commons"
+    },
+    {
+      "$ref": "https://context.{{ DOMAIN }}/customContext/smartdatamodels-common-schema.jsonld#/definitions/PhysicalObject-Commons"
+    },
+    {
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "PestControl"
+          ],
+          "description": "Property. NGSI Entity Type: It has to be PestControl."
+        },
+
+      "name": {
+          "type": "string",
+          "description": "Name of place where the humane rat trap is located."
+        },
+
+      "comment": {
+          "type": "string",
+          "description": "additional information."
+        },
+
+      "location": {
+            "$ref": "https://context.{{ DOMAIN }}/customContext/smartdatamodels-common-schema.jsonld#/definitions/Location-Commons/properties/location"
+          },
+          
+      "gpsAccuracy": {
+        "type": "number",
+        "description": "gps gpsAccuracy as a float number."
+      },
+
+      "ecl": {
+        "type": "number",
+        "description": "Below ground NB-IoT Signal Quality."
+      },
+
+      "eclAbove": {
+        "type": "number",
+        "description": "Above ground NB-IoT Signal Quality."
+      },
+
+      "lastDetection": {
+        "type": "string",
+        "format": "date-time",
+        "description": "Last visit from a rat."
+      },
+
+      "lastMsgReceivedTimestamp": {
+        "type": "string",
+        "format": "date-time",
+        "description": "Last received message from trap."
+      },
+
+      "msgRcvSinceInstall": {
+        "type": "number",
+        "description": "Total amount of messages since install."
+      },
+
+      "ltAvgRSSLora": {
+        "type": "number",
+        "description": "Long-time average Signal Strength."
+      },
+
+      "stAvgRSSLora": {
+        "type": "number",
+        "description": "Short-time average Signal Strength."
+      },
+
+      "spf7ReceivedSinceInstall": {
+        "type": "number",
+        "description": "Amount of messages received with spreding factor 7 since installment."
+      },
+
+      "spf8ReceivedSinceInstall": {
+        "type": "number",
+        "description": "Amount of messages received with spreding factor 8 since installment."
+      },
+
+      "spf9ReceivedSinceInstall": {
+        "type": "number",
+        "description": "Amount of messages received with spreding factor 9 since installment."
+      },
+
+      "spf10ReceivedSinceInstall": {
+        "type": "number",
+        "description": "Amount of messages received with spreding factor 10 since installment."
+      },
+
+      "spf11ReceivedSinceInstall": {
+        "type": "number",
+        "description": "Amount of messages received with spreding factor 11 since installment."
+      },
+
+      "spf12ReceivedSinceInstall": {
+        "type": "number",
+        "description": "Amount of messages received with spreding factor 12 since installment."
+      },
+
+      "created": {
+        "type": "string",
+        "format": "date-time",
+        "description": "Entity creation timestamp. This will usually be allocated by the platform"
+        },
+
+      "technology": {
+        "type": "string",
+        "description": "Number indicates which kind of technology for communication is used. 2 stands for LoraWAN."
+      },
+      
+      "installedAt": {
+        "type": "string",
+        "format": "date-time",
+        "description": "Timestamp when the trap was installed."
+      },
+
+      "currentlyInstalled": {
+        "type": "boolean",
+        "description": "Indicates whether the trap is currently active."
+      },
+
+      "latestBattery": {
+        "type":"number",
+        "description":"latest battery minivoltage."
+      },
+
+      
+      "bait": {
+        "type": "object",
+        "description": "Bait device information attached to this trap.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "manholeId": {
+            "type": "number"
+          },
+          "installedWeight": {
+            "type": "number"
+          },
+          "art": {
+            "type": "number"
+          },
+          "batteryStatus": {
+            "type": "number"
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          } 
+      }
+    },
+
+    "baitType": {
+    "type": "object",
+    "description": "the installed kind of bait.",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "comment": {
+        "type": "string"
+      },
+      "number": {
+        "type": "string"
+      },
+      "baitkind": {
+        "type": "number"
+      },
+      "weight": {
+        "type": "string"
+      },
+      "created": {
+        "type": "string",
+        "format": "date-time"
+      }
+    }
+  },
+
+    "reads": {
+      "type": "array",
+      "description": "List of read events recorded by the trap.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique identifier of the read event."
+          },
+          "manholeId": {
+            "type": "number",
+            "description": "ID of the manhole associated with this read."
+          },
+          "visits": {
+            "type": "number",
+            "description": "Number of visits recorded in this read."
+          },
+          "fromNB": {
+            "type": "boolean",
+            "description": "Indicates whether the read was triggered by NB-IoT."
+          },
+          "created": {
+            "type": "string",
+            "description": "Timestamp when the read was created."
+          }
+        }
+      }
+    }
+  }
+}
+  ],
+  "required": [
+    "id",
+    "type"
+  ]
+
+}

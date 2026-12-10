@@ -1,0 +1,29 @@
+{
+    "$schema": "http://json-schema.org/schema#",
+    "$id": "https://context.{{ DOMAIN }}/customDataModels/WasteContainer/WasteContainer-fields.jsonld",
+    "title": "Terms included into the Smart Data Models",
+    "definitions": {
+      "id": "Unique identifier of the entity",
+      "type": "NGSI Entity type. It has to be WasteContainer",
+      "serialNumber":"Serial number of the container ",
+      "address":"Specific location of the waste container",
+      "name":"internal name",
+      "category":"Container's category. Enum:' fixed, ground, other, portable, underground'",
+      "storedWasteOrigin":"Origin of the waste stored. Enum:'household, municipal, industrial, construction, hostelry, agriculture, other'",
+      "location":"Geolocation",
+      "dateLastEmptying":"Timestamp which represents when the container was emptied last time",
+      "createdDate":"Entity creation timestamp. This will usually be allocated by the storage platform",
+      "dateObserved":"The date and time at which the payload data was observed and captured by the system.",
+      "dateServiceStarted":"Date at which the container started giving service",
+      "scmStatus":"indicates whether the bin is currently in operation",
+      "binId":"internal id",
+      "binLoggedTime":"Time when the bin's level was last logged",
+      "temperature":"Temperature inside the container",
+      "fillingLevel":"Filling level of the container",
+      "batteryPercentage":"current battery level",
+      "solarCharge":"current charging level in mAh",
+      "numberOfThrowins":"total number of times waste has been thrown into the bin",
+      "numberOfPressings":"total number of times the waste inside the bin has been pressed",
+      "binFullnessThreshold":"fill level at which the bin is treated as full and triggers a configured action"
+    }
+  }

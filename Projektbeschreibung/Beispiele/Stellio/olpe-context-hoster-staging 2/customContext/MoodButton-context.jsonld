@@ -1,0 +1,14 @@
+{
+  "@context": {
+    "MoodButton": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/MoodButton/MoodButton",
+    "id": "@id",
+    "type": "@type",
+    "name": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/MoodButton/MoodButton-fields.jsonld#/definitions/name",
+    "batteryVoltage": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/MoodButton/MoodButton-fields.jsonld#/definitions/batteryVoltage",
+    "a": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/MoodButton/MoodButton-fields.jsonld#/definitions/a",
+    "b": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/MoodButton/MoodButton-fields.jsonld#/definitions/b",
+    "c": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/MoodButton/MoodButton-fields.jsonld#/definitions/c",
+    "d": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/MoodButton/MoodButton-fields.jsonld#/definitions/d",
+    "e": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/MoodButton/MoodButton-fields.jsonld#/definitions/e"
+  }
+}

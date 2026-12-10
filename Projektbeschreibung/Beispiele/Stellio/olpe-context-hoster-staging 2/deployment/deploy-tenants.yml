@@ -1,0 +1,28 @@
+- name: Set default facts for K8S
+  ansible.builtin.set_fact:
+    TENANT_PREFIX: "{{ tenant.tenant_prefix }}"
+    DOMAIN: "{{ tenant.tenant_domain }}"
+    k8s_config: "{{ lookup('env','HOME') }}/.kube/{{ kubeconfig_file }}"
+    k8s_context: "{{ inv_k8s.config.context }}"
+    docker_registry:
+      auths:
+        https://registry.gitlab.com:  
+          username: "{{ tenant.context_hoster.git_user }}"
+          password: "{{ tenant.context_hoster.git_token }}"
+
+- name: Set namespace
+  ansible.builtin.set_fact:
+    k8s_namespace: "{{ inv_cm.stellio.ns_name }}"
+  when: TENANT_PREFIX == ""
+
+- name: Set namespace
+  ansible.builtin.set_fact:
+    k8s_namespace: "{{ TENANT_PREFIX }}-{{ inv_cm.stellio.ns_name }}"
+  when: TENANT_PREFIX != ""
+
+- name: Deploy context hoster
+  kubernetes.core.k8s:
+    kubeconfig: "{{ k8s_config }}"
+    namespace: "{{ k8s_namespace }}"
+    state: present
+    template: k8s_manifest.yml

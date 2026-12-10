@@ -1,0 +1,33 @@
+{
+  "@context": {
+    "PestControl": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl",
+    "id": "@id",
+    "type": "@type",
+    "name": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/name",
+    "comment": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/comment",
+    "location": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/location",
+    "gpsAccuracy": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/gpsAccuracy",
+    "ecl": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/ecl",
+    "eclAbove": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/eclAbove",
+    "lastDetection": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/lastDetection",
+    "lastMsgReceivedTimestamp": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/lastMsgReceivedTimestamp",
+    "msgRcvSinceInstall": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/msgRcvSinceInstall",
+    "ltAvgRSSLora": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/ltAvgRSSLora",
+    "stAvgRSSLora": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/stAvgRSSLora",
+    "spf7ReceivedSinceInstall": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/spf7ReceivedSinceInstall",
+    "spf8ReceivedSinceInstall": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/spf8ReceivedSinceInstall",
+    "spf9ReceivedSinceInstall": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/spf9ReceivedSinceInstall",
+    "spf10ReceivedSinceInstall": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/spf10ReceivedSinceInstall",
+    "spf11ReceivedSinceInstall": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/spf11ReceivedSinceInstall",
+    "spf12ReceivedSinceInstall": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/spf12ReceivedSinceInstall",
+    "created": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/created",
+    "technology": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/technology",
+    "installedAt": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/installedAt",
+    "currentlyInstalled": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/currentlyInstalled",
+    "latestBattery": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/latestBattery",
+    "bait": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/bait",
+    "baitType": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/baitType",
+    "reads": "https://context.{{ DOMAIN }}/customDataModels/PestControl/PestControl-fields.jsonld#/definitions/reads"
+
+  }
+}

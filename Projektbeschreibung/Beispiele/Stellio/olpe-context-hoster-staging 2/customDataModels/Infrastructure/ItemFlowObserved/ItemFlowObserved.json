@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$schemaVersion": "0.0.2",
+  "modelTags": "",
+  "$id": "https://smart-data-models.github.io/data-models/Transportation/ItemFlowObserved/schema.json",
+  "title": "Flow Observed schema",
+  "description": "The data model intended to measure an observation linked to the movement of an item at a certain location and over a given period. This Data Model proposes an evolution of two Data Model by merging them and integrating all the attributes of the initial version of [TrafficFlowObserved] and [CrowFlowObserved] and by extension any type of item that we want to analyze the movements. Attributes `vehicleType` and `vehicleSubType` are removed from the initial data Model in order to become generic `itemType` and `itemSubType` of possible values. (people, Type of vehicle, Type of boat, Type of plane, ...).",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "https://smart-data-models.github.io/data-models/common-schema.json#/definitions/GSMA-Commons"
+    },
+    {
+      "$ref": "https://smart-data-models.github.io/data-models/common-schema.json#/definitions/Location-Commons"
+    },
+    {
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "ItemFlowObserved"
+          ],
+          "description": "Property. NGSI Entity type. It has to be ItemFlowObserved"
+        },
+        "refDevice": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "pattern": "^[\\w\\-\\.\\{\\}\\$\\+\\*\\[\\]`|~^@!,:\\\\]+$",
+              "description": "Property. Identifier format of any NGSI entity"
+            },
+            {
+              "type": "string",
+              "format": "uri",
+              "description": "Property. Identifier format of any NGSI entity"
+            }
+          ],
+          "description": "Relationship. The device or devices used to obtain the data expressed by this record"
+        },
+        "location": {
+            "$ref": "https://context.{{ DOMAIN }}/customContext/smartdatamodels-common-schema.jsonld#/definitions/Location-Commons/properties/location"
+          },
+        "dateObserved": {
+          "$ref": "https://smart-data-models.github.io/data-models/common-schema.json#/definitions/dateObserved"
+        },
+        "dateObservedFrom": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Property. Observation period : Start date and time in an ISO8601 UTC format"
+        },
+        "dateObservedTo": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Property. Observation period : End date and time in an ISO8601 UTC format"
+        },
+        "itemType": {
+          "type": "string",
+          "description": "specified Vehicle like 'Sonstige NK Kfz', Krad, Pkw, Lfw, PkwA, Lkw, LkwA, Sattel Kfz, Bus, Bicycle"
+        },
+        "Length": {
+          "type": "number",
+          "description": "vehicles length in dm."
+        },
+        "lane": {
+          "type": "integer",
+          "description": "Vehicle direction as a number (0 or 1)",
+          "min": 0,
+          "max": 1
+        },
+        "Speed": {
+          "type": "number",
+          "description": "measuered speed in km/h"
+        },
+        "SoundLevel": {
+          "type": "number",
+          "description": "Vehicle volume in dB."
+        },
+        "laneDirection": {
+          "type": "string",
+          "enum": [
+            "forward",
+            "backward",
+            "inbound",
+            "outbound",
+            "right",
+            "left"
+          ],
+          "description": "Vehicle direction (0 - incoming, 1 - outgoing)"
+        },
+        "intensity": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Total amount of vehicles measuered."
+        }
+      }
+    }
+  ],
+  "required": [
+    "id",
+    "type",
+    "location",
+    "dateObserved",
+    "lane"
+  ]
+}

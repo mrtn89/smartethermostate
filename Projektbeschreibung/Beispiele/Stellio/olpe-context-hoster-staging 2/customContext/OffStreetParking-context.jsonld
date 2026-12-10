@@ -1,0 +1,12 @@
+{
+  "@context": {
+    "OffStreetParking": "https://context.{{ DOMAIN }}/customDataModels/Mobility/OffStreetParking",
+    "id": "@id",
+    "type": "@type",
+    "name": "https://context.{{ DOMAIN }}/customDataModels/Mobility/OffStreetParking-fields.jsonld#/definitions/name",
+    "totalSpotNumber": "https://context.{{ DOMAIN }}/customDataModels/Mobility/OffStreetParking-fields.jsonld#/definitions/totalSpotNumber",
+    "observationDateTime": "https://context.{{ DOMAIN }}/customDataModels/Mobility/OffStreetParking-fields.jsonld#/definitions/observationDateTime",
+    "extraSpotNumber": "https://context.{{ DOMAIN }}/customDataModels/Mobility/OffStreetParking-fields.jsonld#/definitions/extraSpotNumber",
+    "occupiedSpotNumber": "https://context.{{ DOMAIN }}/customDataModels/Mobility/OffStreetParking-fields.jsonld#/definitions/occupiedSpotNumber"
+  }
+}

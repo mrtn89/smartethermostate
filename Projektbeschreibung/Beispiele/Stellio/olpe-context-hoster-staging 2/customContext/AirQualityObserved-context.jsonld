@@ -1,0 +1,12 @@
+{
+    "@context": {
+      "AirQualityObserved": "https://context.{{ DOMAIN }}/customDataModels/Environment/AirQualityObserved",
+      "id": "@id",
+      "type": "@type",
+      "dateObserved": "https://context.{{ DOMAIN }}/customDataModels/Environment/AirQualityObserved-fields.jsonld#/definitions/dateObserved",
+      "temperature": "https://context.{{ DOMAIN }}/customDataModels/Environment/AirQualityObserved-fields.jsonld#/definitions/temperature",
+      "relativeHumidity": "https://context.{{ DOMAIN }}/customDataModels/Environment/AirQualityObserved-fields.jsonld#/definitions/relativeHumidity",
+      "co2": "https://context.{{ DOMAIN }}/customDataModels/Environment/AirQualityObserved-fields.jsonld#/definitions/co2",
+      "dewPoint": "https://context.{{ DOMAIN }}/customDataModels/Environment/AirQualityObserved-fields.jsonld#/definitions/dewPoint"
+    }
+  }

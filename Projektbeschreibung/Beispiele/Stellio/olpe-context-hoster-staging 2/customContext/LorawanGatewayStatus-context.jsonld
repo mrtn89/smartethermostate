@@ -1,0 +1,19 @@
+{
+  "@context": {
+    "LorawanGatewayStatus": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/LorawanGatewayStatus/LorawanGatewayStatus",
+    "id": "@id",
+    "type": "@type",
+    "dateObserved": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/LorawanGatewayStatus/LorawanGatewayStatus-fields.jsonld#/definitions/dateObserved",
+    "gatewayId": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/LorawanGatewayStatus/LorawanGatewayStatus-fields.jsonld#/definitions/gatewayId",
+    "gatewayEui": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/LorawanGatewayStatus/LorawanGatewayStatus-fields.jsonld#/definitions/gatewayEui",
+    "uplinkCount": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/LorawanGatewayStatus/LorawanGatewayStatus-fields.jsonld#/definitions/uplinkCount",
+    "downlinkCount": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/LorawanGatewayStatus/LorawanGatewayStatus-fields.jsonld#/definitions/downlinkCount",
+    "txAcknowledgmentCount": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/LorawanGatewayStatus/LorawanGatewayStatus-fields.jsonld#/definitions/txAcknowledgmentCount",
+    "roundTripTimes": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/LorawanGatewayStatus/LorawanGatewayStatus-fields.jsonld#/definitions/roundTripTimes",
+    "lastStatusReceivedAt": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/LorawanGatewayStatus/LorawanGatewayStatus-fields.jsonld#/definitions/lastStatusReceivedAt",
+    "lastUplinkReceivedAt": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/LorawanGatewayStatus/LorawanGatewayStatus-fields.jsonld#/definitions/lastUplinkReceivedAt",
+    "lastDownlinkReceivedAt": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/LorawanGatewayStatus/LorawanGatewayStatus-fields.jsonld#/definitions/lastDownlinkReceivedAt",
+    "lastTxAcknowledgmentReceivedAt": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/LorawanGatewayStatus/LorawanGatewayStatus-fields.jsonld#/definitions/lastTxAcknowledgmentReceivedAt",
+    "location": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/LorawanGatewayStatus/LorawanGatewayStatus-fields.jsonld#/definitions/location"
+  }
+}

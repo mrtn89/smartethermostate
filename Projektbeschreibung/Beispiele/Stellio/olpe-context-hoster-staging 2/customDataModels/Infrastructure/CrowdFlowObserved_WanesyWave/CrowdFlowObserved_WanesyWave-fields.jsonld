@@ -1,0 +1,25 @@
+{
+    "$schema": "http://json-schema.org/schema#",
+    "$id": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/CrowdFlowObserved_WanesyWave/CrowdFlowObserved_WanesyWave-fields.jsonld",
+    "title": "Terms included into the Smart Data Models",
+    "definitions": {
+      "id": "Unique identifier of the entity",
+      "type": "NGSI Entity type. It has to be CrowdFlowObserved_WanesyWave",
+      "name": "Location name like 'Olpe AKtiv'",
+      "location": "Geo location of the sensor.",
+      "peopleCount": "Total amount of wifi end devices measured.",
+      "interval": "Interval in minutes for every calculated output.",
+      "newmac": "Total amount of new Mac addresses since last measurement",
+      "removedmac": "Total amount of Mac addresses which where removed since last measurement",
+      "rssi0_9": "Total amount of devices with an RSSI between 0 and -9",
+      "rssi10_19": "Total amount of devices with an RSSI between -10 and -19",
+      "rssi20_29": "Total amount of devices with an RSSI between -20 and -29",
+      "rssi30_39": "Total amount of devices with an RSSI between -30 and -39",
+      "rssi40_49": "Total amount of devices with an RSSI between -40 and -49",
+      "rssi50_59": "Total amount of devices with an RSSI between -50 and -59",
+      "rssi60_69": "Total amount of devices with an RSSI between -60 and -69",
+      "rssi70_79": "Total amount of devices with an RSSI between -70 and -79",
+      "rssi80_89": "Total amount of devices with an RSSI between -80 and -89",
+      "rssi90_99": "Total amount of devices with an RSSI between -90 and -99"
+    }
+  }

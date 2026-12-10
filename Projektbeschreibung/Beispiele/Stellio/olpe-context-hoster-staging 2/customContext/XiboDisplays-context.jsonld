@@ -1,0 +1,29 @@
+{
+  "@context": {
+    "XiboDisplays": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays",
+    "id": "@id",
+    "type": "@type",
+    "displayId": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays-fields.json#/definitions/displayId",
+    "display": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays-fields.json#/definitions/display",
+    "lastAccessed": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays-fields.json#/definitions/lastAccessed",
+    "clientAddress": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays-fields.json#/definitions/clientAddress",
+    "macAddress": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays-fields.json#/definitions/macAddress",
+    "clientType": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays-fields.json#/definitions/clientType",
+    "clientVersion": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays-fields.json#/definitions/clientVersion",
+    "clientCode": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays-fields.json#/definitions/clientCode",
+    "storageAvailableSpace": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays-fields.json#/definitions/storageAvailableSpace",
+    "storageTotalSpace": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays-fields.json#/definitions/storageTotalSpace",
+    "displayGroupId": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays-fields.json#/definitions/displayGroupId",
+    "deviceName": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays-fields.json#/definitions/deviceName",
+    "createdDt": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays-fields.json#/definitions/createdDt",
+    "modifiedDt": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays-fields.json#/definitions/modifiedDt",
+    "osVersion": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays-fields.json#/definitions/osVersion",
+    "osSdk": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays-fields.json#/definitions/osSdk",
+    "storageAvailableSpaceFormatted": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays-fields.json#/definitions/storageAvailableSpaceFormatted",
+    "storageTotalSpaceFormatted": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays-fields.json#/definitions/storageTotalSpaceFormatted",
+    "storagePercentage": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays-fields.json#/definitions/storagePercentage",
+    "statusDescription": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays-fields.json#/definitions/statusDescription",
+    "online": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays-fields.json#/definitions/online",
+    "dateObserved": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/XiboDisplays/XiboDisplays-fields.json#/definitions/dateObserved"
+  }
+}

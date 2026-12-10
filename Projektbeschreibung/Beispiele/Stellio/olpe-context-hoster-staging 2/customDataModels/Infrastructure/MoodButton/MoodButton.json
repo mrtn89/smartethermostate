@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$schemaVersion": "0.0.1",
+  "modelTags": "OCF",
+  "$id": "https://context.{{ DOMAIN }}/CustomDataModels/Infrastructure/MoodButton/MoodButton",
+  "title": "Mood Button",
+  "description": "Smart Data Model - Mood Button",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "https://context.{{ DOMAIN }}/CustomDataModels/smartdatamodels-schema.json#/definitions/GSMA-Commons"
+    },
+    {
+      "$ref": "https://context.{{ DOMAIN }}/CustomDataModels/smartdatamodels-schema.json#/definitions/Location-Commons"
+    },
+    {
+      "properties": {
+        "dateObserved": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Property. The date and time of this observation in ISO8601 UTCformat. Model:'https://schema.org/DateTime'"
+        },
+        "name": {
+          "type": "string",
+          "definition": "Device name."
+        },
+       "batteryVoltage": {
+          "type":"number",
+          "description":"latest battery voltage."
+          },
+        "a": {
+          "type":"number",
+          "description":"Number of satisfied people."
+          },
+        "b": {
+          "type":"number",
+          "description":"Number of somewhat satisfied people."
+          },
+        "c": {
+          "type":"number",
+          "description":"Number of neutral people."
+          },
+        "d": {
+          "type":"number",
+          "description":"Number of somewhat dissatisfied people."
+          },
+        "e": {
+          "type":"number",
+          "description":"Number of dissatisfied people."
+          },
+
+        "rt": {
+          "description": "Property. The Resource Type.",
+          "items": {
+            "enum": [
+              "oic.r.button"
+            ],
+            "maxLength": 64,
+            "type": "string"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "readOnly": true,
+          "type": "array"
+        },
+        "value": {
+          "description": "Property. The status of the button",
+          "readOnly": true,
+          "type": "boolean"
+        },
+        "n": {
+          "type": "string",
+          "maxLength": 64,
+          "readOnly": true,
+          "description": "Property. Friendly name of the Resource"
+        },
+        "if": {
+          "description": "Property. The OCF Interface set supported by this Resource.",
+          "items": {
+            "enum": [
+              "oic.if.s",
+              "oic.if.baseline"
+            ],
+            "type": "string"
+          },
+          "minItems": 2,
+          "uniqueItems": true,
+          "readOnly": true,
+          "type": "array"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "Button"
+          ],
+          "description": "Property. NGSI entity type. It has to be Button"
+        }
+      }
+    }
+  ],
+  "derivedFrom": "https://github.com/OpenInterConnect/IoTDataModels/blob/master/ButtonResURI.swagger.json",
+  "license": "https://github.com/OpenInterConnect/IoTDataModels/blob/master/README.md",
+  "required": [
+    "id",
+    "type"
+  ]
+}

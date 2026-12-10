@@ -1,0 +1,44 @@
+server {
+    listen       80;
+    server_name  localhost;
+
+    default_type application/ld+json;
+    sub_filter_once off;
+    sub_filter_types application/ld+json application/json;
+    sub_filter '{{ DOMAIN }}' '$DOMAIN';
+
+    #access_log  /var/log/nginx/host.access.log  main;
+
+    location / {
+        root /context;
+        try_files $uri $uri.jsonld =404;
+        add_header Cache-Control 'no-cache';
+    }
+
+    location /customContext/ {
+        root /;
+        try_files $uri $uri.jsonld =404;
+        add_header Cache-Control 'no-cache';
+    }
+
+    location /dataModels/ {
+        root /;
+        try_files $uri $uri.json =404;
+        add_header Cache-Control 'no-cache';   
+    }
+
+    location /customDataModels/ {
+        root /;
+        try_files $uri $uri.json =404;
+        add_header Cache-Control 'no-cache';       
+    }
+
+    error_page  404              /404.html;
+
+    # redirect server error pages to the static page /50x.html
+    #
+    error_page   500 502 503 504  /50x.html;
+    location = /50x.html {
+        root   /usr/share/nginx/html;
+    }
+}

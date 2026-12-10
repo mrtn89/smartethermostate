@@ -1,0 +1,13 @@
+{
+  "@context": {
+    "SignalStrength": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SignalStrength/SignalStrength",
+    "id": "@id",
+    "type": "@type",
+    "dateObserved": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SignalStrength/SignalStrength-fields.jsonld#/definitions/dateObserved",
+    "temperature": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SignalStrength/SignalStrength-fields.jsonld#/definitions/temperature",
+    "location": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SignalStrength/SignalStrength-fields.jsonld#/definitions/location",
+    "rssi": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SignalStrength/SignalStrength-fields.jsonld#/definitions/rssi",
+    "gateway_id": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SignalStrength/SignalStrength-fields.jsonld#/definitions/gateway_id",
+    "all_gateways": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/SignalStrength/SignalStrength-fields.jsonld#/definitions/all_gateways"
+  }
+}

@@ -1,0 +1,17 @@
+{
+    "$schema": "http://json-schema.org/schema#",
+    "$id": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/CrowdFlowObserved/CrowdFlowObserved-fields.jsonld",
+    "title": "Terms included into the Smart Data Models",
+    "definitions": {
+      "id": "Unique identifier of the entity",
+      "type": "NGSI Entity type. It has to be crowdFlowObserved",
+      "name": "Location name like 'Rathaus Eingang'",
+      "location":"Geo Location of the sensor",
+      "dateObserved": "The date and time of this observation in ISO8601 UTCformat",
+      "batteryVoltage":"latest battery voltage",
+      "counter_a":"People coming in.",
+      "counter_b":"People going out.",
+      "total_counter_a":"Total number of people coming in until reset",
+      "total_counter_b":"total number of people going out until reset"
+    }
+  }

@@ -1,0 +1,21 @@
+{
+    "$schema": "http://json-schema.org/schema#",
+    "$id": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/ItemFlowObserved/ItemFlowObserved-fields.jsonld",
+    "title": "Terms included into the Smart Data Models.",
+    "definitions": {
+      "id": "Unique identifier of the entity.",
+      "type": "NGSI Entity type. It has to be ItemFlowObserved.",
+      "dateObserved": "Date and time of the measurement.",
+      "laneDirection": "Vehicle direction (0 - incoming, 1 - outgoing)",
+      "lane": "Vehicle direction as a number (0 or 1)",
+      "Speed": "measuered speed in km/h",
+      "Length": "vehicles length in dm.",
+      "dateObservedFrom": "First day where the measurement started.",
+      "dateObservedTo": "Last day of the measurement.",
+      "itemType": "specified Vehicle.",
+      "SoundLevel": "Vehicle volume in dB.",
+      "intensity": "Total amount of vehicles measuered.",
+      "location": "Geo Location of the sensor."
+
+  }
+}
