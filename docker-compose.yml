@@ -1,0 +1,15 @@
+services:
+  node-red:
+    image: nodered/node-red:4.0
+    container_name: smartethermostate-node-red
+    restart: unless-stopped
+    ports:
+      - "1880:1880"
+    env_file:
+      - .env
+    environment:
+      - TZ=Europe/Berlin
+    volumes:
+      - ./node-red/data:/data
+      - ./node-red/flows.json:/data/flows.json:ro
+      - ./node-red/settings.example.js:/data/settings.js:ro

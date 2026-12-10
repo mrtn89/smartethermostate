@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Uebersichtliche Steuerung und Ueberwachung von LoRaWAN-Heizkoerperthermostaten fuer Hausmeister und Gebaeudeverwaltung." />
+  <title>Smarte Thermostate – Heizungssteuerung</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <div class="brand-mark" aria-hidden="true">°C</div>
+        <div>
+          <h1>Smarte Thermostate – Heizungssteuerung</h1>
+          <p class="subtitle">Einfache Raumsteuerung, Zeitpläne für Veranstaltungen &amp; Störungsübersicht</p>
+        </div>
+      </div>
+
+      <div class="header-status">
+        <div class="status-chip" id="chip-thermostats">
+          <span class="chip-label">Geräte</span>
+          <strong class="chip-value" id="stat-thermostats">0</strong>
+        </div>
+        <div class="status-chip" id="chip-schedules">
+          <span class="chip-label">Aktive Termine</span>
+          <strong class="chip-value" id="stat-active-schedules">0</strong>
+        </div>
+        <div class="status-chip" id="chip-errors">
+          <span class="chip-label">Offene Hinweise</span>
+          <strong class="chip-value" id="stat-open-errors">0</strong>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh" title="Daten jetzt aktualisieren">
+          Aktualisieren
+        </button>
+      </div>
+    </div>
+
+    <nav class="tab-nav" aria-label="Hauptnavigation">
+      <button type="button" class="tab-btn is-active" data-tab="rooms" id="tab-btn-rooms">
+        Räume &amp; Thermostate
+      </button>
+      <button type="button" class="tab-btn" data-tab="schedules" id="tab-btn-schedules">
+        Veranstaltungen &amp; Zeitpläne
+      </button>
+      <button type="button" class="tab-btn" data-tab="errors" id="tab-btn-errors">
+        Fehlerhafte Daten <span class="tab-badge" id="badge-errors" hidden>0</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="log" id="tab-btn-log">
+        Aktivitätsprotokoll
+      </button>
+    </nav>
+  </header>
+
+  <main class="app-main">
+    <!-- TAB 1: RÄUME & THERMOSTATE -->
+    <section class="tab-panel is-active" id="panel-rooms" aria-labelledby="tab-btn-rooms">
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <label class="sr-only" for="filter-search">Raum oder Gerät suchen</label>
+          <input
+            type="search"
+            id="filter-search"
+            class="input-control"
+            placeholder="Raum, Gebäude oder Geräte-ID suchen..."
+          />
+          <label class="sr-only" for="filter-building">Gebäude auswählen</label>
+          <select id="filter-building" class="input-control">
+            <option value="">Alle Gebäude</option>
+          </select>
+        </div>
+
+        <div class="filter-pills" role="group" aria-label="Schnellfilter">
+          <button type="button" class="pill-btn is-active" data-filter="all">Alle</button>
+          <button type="button" class="pill-btn" data-filter="warnings">Warnungen / Störungen</button>
+          <button type="button" class="pill-btn" data-filter="locked">Kindersicherung aktiv</button>
+          <button type="button" class="pill-btn" data-filter="events">Veranstaltung aktiv</button>
+        </div>
+      </div>
+
+      <div id="empty-rooms-banner" class="empty-state" hidden>
+        <h2>Noch keine Thermostate empfangen</h2>
+        <p>
+          Sobald die ersten LoRaWAN-Messwerte über The Things Industries eingehen, erscheinen hier alle Räume automatisch.
+          Für einen sofortigen Test können Sie Beispieldaten laden.
+        </p>
+        <button type="button" class="btn btn-primary" id="btn-seed-demo">
+          Beispieldaten laden (Demo)
+        </button>
+      </div>
+
+      <div id="thermostats-grid" class="cards-grid"></div>
+    </section>
+
+    <!-- TAB 2: VERANSTALTUNGEN & ZEITPLÄNE -->
+    <section class="tab-panel" id="panel-schedules" aria-labelledby="tab-btn-schedules" hidden>
+      <div class="two-column-layout">
+        <div class="card form-card">
+          <h2>Neue Veranstaltung / Zeitplan anlegen</h2>
+          <p class="helper-text">
+            Ideal für Veranstaltungen nach Dienstschluss (z. B. nach 17:00 Uhr): Das Thermostat heizt rechtzeitig auf
+            und senkt die Temperatur am Ende automatisch wieder ab.
+          </p>
+
+          <div class="info-callout">
+            <strong>Hinweis zur LoRaWAN-Vorlaufzeit:</strong> Batteriebetriebene Thermostate übernehmen neue Werte erst
+            bei ihrer nächsten Funkmeldung (meist alle 10–15 Minuten). Planen Sie den Start idealerweise 30–60 Minuten
+            vor Veranstaltungsbeginn ein.
+          </div>
+
+          <form id="schedule-form" class="stacked-form">
+            <div class="field-group">
+              <label for="sched-title">Anlass / Bezeichnung *</label>
+              <input
+                type="text"
+                id="sched-title"
+                class="input-control"
+                placeholder="z. B. Elternabend Aula oder Gemeinderatssitzung"
+                required
+              />
+            </div>
+
+            <div class="field-group">
+              <label>Zeitplan-Art</label>
+              <div class="radio-toggle">
+                <label class="radio-option">
+                  <input type="radio" name="sched-type" value="once" checked />
+                  <span>Einmalige Veranstaltung</span>
+                </label>
+                <label class="radio-option">
+                  <input type="radio" name="sched-type" value="weekly" />
+                  <span>Wöchentlicher Zeitplan</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="field-group" id="group-sched-date">
+              <label for="sched-date">Datum *</label>
+              <input type="date" id="sched-date" class="input-control" />
+            </div>
+
+            <div class="field-group" id="group-sched-weekdays" hidden>
+              <label>Wochentage *</label>
+              <div class="weekday-picker" id="sched-weekdays">
+                <button type="button" class="day-btn" data-day="1">Mo</button>
+                <button type="button" class="day-btn" data-day="2">Di</button>
+                <button type="button" class="day-btn" data-day="3">Mi</button>
+                <button type="button" class="day-btn" data-day="4">Do</button>
+                <button type="button" class="day-btn" data-day="5">Fr</button>
+                <button type="button" class="day-btn" data-day="6">Sa</button>
+                <button type="button" class="day-btn" data-day="7">So</button>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field-group">
+                <label for="sched-start">Heizen ab (Uhrzeit) *</label>
+                <input type="time" id="sched-start" class="input-control" value="17:00" required />
+              </div>
+              <div class="field-group">
+                <label for="sched-end">Absenken um (Uhrzeit) *</label>
+                <input type="time" id="sched-end" class="input-control" value="21:30" required />
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field-group">
+                <label for="sched-event-temp">Temperatur während Veranstaltung (°C)</label>
+                <input
+                  type="number"
+                  id="sched-event-temp"
+                  class="input-control"
+                  min="5"
+                  max="30"
+                  step="0.5"
+                  value="21.5"
+                  required
+                />
+              </div>
+              <div class="field-group">
+                <label for="sched-return-temp">Absenktemperatur danach (°C)</label>
+                <input
+                  type="number"
+                  id="sched-return-temp"
+                  class="input-control"
+                  min="5"
+                  max="30"
+                  step="0.5"
+                  value="16.0"
+                  required
+                />
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field-group">
+                <label for="sched-lock-during">Kindersicherung während Termin</label>
+                <select id="sched-lock-during" class="input-control">
+                  <option value="unchanged">Nicht verändern</option>
+                  <option value="enable">Aktivieren (Bedienung sperren)</option>
+                  <option value="disable">Deaktivieren (Bedienung freigeben)</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="sched-lock-after">Kindersicherung nach Ende</label>
+                <select id="sched-lock-after" class="input-control">
+                  <option value="unchanged">Nicht verändern</option>
+                  <option value="enable">Aktivieren (Bedienung sperren)</option>
+                  <option value="disable">Deaktivieren (Bedienung freigeben)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <div class="field-label-row">
+                <label>Räume / Thermostate auswählen *</label>
+                <button type="button" class="link-btn" id="btn-select-all-devices">Alle auswählen</button>
+              </div>
+              <div id="sched-device-list" class="checkbox-list"></div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">
+              Zeitplan speichern
+            </button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header-row">
+            <h2>Geplante &amp; laufende Zeitpläne</h2>
+            <span class="helper-text" id="local-clock-label"></span>
+          </div>
+          <div id="schedules-list" class="schedules-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: FEHLERHAFTE DATEN -->
+    <section class="tab-panel" id="panel-errors" aria-labelledby="tab-btn-errors" hidden>
+      <div class="card">
+        <div class="toolbar">
+          <div>
+            <h2>Fehlerhafte Daten &amp; Prüfhinweise</h2>
+            <p class="helper-text">
+              Hier werden fehlerhafte LoRaWAN-Payloads, unplausible Messwerte und Übertragungsfehler erfasst,
+              damit sie manuell eingesehen werden können.
+            </p>
+          </div>
+          <div class="toolbar-group">
+            <select id="error-filter" class="input-control">
+              <option value="open">Nur offene Einträge</option>
+              <option value="all">Alle Einträge</option>
+              <option value="errors">Nur Fehler</option>
+              <option value="warnings">Nur Warnungen</option>
+            </select>
+            <button type="button" class="btn btn-secondary" id="btn-clear-ack-errors">
+              Geprüfte entfernen
+            </button>
+          </div>
+        </div>
+
+        <div id="errors-list" class="errors-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: AKTIVITÄTSPROTOKOLL -->
+    <section class="tab-panel" id="panel-log" aria-labelledby="tab-btn-log" hidden>
+      <div class="card">
+        <div class="card-header-row">
+          <div>
+            <h2>Aktivitätsprotokoll</h2>
+            <p class="helper-text">
+              Alle manuell oder zeitgesteuert an The Things Industries gesendeten Steuerbefehle (Downlinks).
+            </p>
+          </div>
+        </div>
+        <div id="command-log-list" class="log-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: RAUM BEARBEITEN -->
+  <div class="modal-backdrop" id="room-modal" hidden role="dialog" aria-modal="true" aria-labelledby="room-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="room-modal-title">Raum &amp; Geräteeinstellungen bearbeiten</h2>
+        <button type="button" class="icon-btn" id="btn-close-room-modal" aria-label="Dialog schließen">×</button>
+      </div>
+      <form id="room-meta-form" class="stacked-form">
+        <input type="hidden" id="meta-device-id" />
+        <div class="field-group">
+          <label for="meta-name">Raumname / Bezeichnung</label>
+          <input type="text" id="meta-name" class="input-control" required placeholder="z. B. Klasse 3a oder Aula" />
+        </div>
+        <div class="field-group">
+          <label for="meta-building">Gebäude / Standort</label>
+          <input type="text" id="meta-building" class="input-control" placeholder="z. B. Grundschule Hohenstein" />
+        </div>
+        <div class="field-group">
+          <label for="meta-description">Hinweis / Beschreibung</label>
+          <input type="text" id="meta-description" class="input-control" placeholder="z. B. Heizkörper links am Fenster" />
+        </div>
+        <div class="field-row">
+          <div class="field-group">
+            <label for="meta-setback">Standard-Absenktemperatur (°C)</label>
+            <input type="number" id="meta-setback" class="input-control" min="5" max="25" step="0.5" value="16" />
+          </div>
+          <div class="field-group">
+            <label for="meta-family">Gerätemodell-Zuordnung</label>
+            <select id="meta-family" class="input-control">
+              <option value="">Automatisch erkennen</option>
+              <option value="mclimate-vicki">MClimate Vicki</option>
+              <option value="dnt-lw-etrv">dnt LW-eTRV (ohne Display)</option>
+              <option value="dnt-lw-etrv-c">dnt LW-eTRV-C (bedienbar mit Display)</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-room-modal">Abbrechen</button>
+          <button type="submit" class="btn btn-primary">Speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST-BENACHRICHTIGUNG -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

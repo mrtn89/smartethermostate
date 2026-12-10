@@ -1,0 +1,5 @@
+node_modules/
+.env
+node-red/data/
+.DS_Store
+*.log
