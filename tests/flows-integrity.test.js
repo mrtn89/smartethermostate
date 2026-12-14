@@ -11,19 +11,15 @@ const FLOWS_PATH = path.resolve(__dirname, '../node-red/flows.json');
 
 const ALLOWED_CORE_TYPES = new Set([
   'tab',
+  'group',
   'comment',
   'mqtt-broker',
   'tls-config',
   'mqtt in',
-  'mqtt out',
-  'http in',
-  'http response',
   'http request',
   'inject',
   'function',
   'switch',
-  'link in',
-  'link out',
   'catch',
   'debug'
 ]);
@@ -32,13 +28,9 @@ function createSandboxHelpers(initialGlobals = {}, initialEnv = {}) {
   const globalStore = { ...initialGlobals };
   const envMap = {
     STELLIO_CONTEXT_DOMAIN: 'olpe.example.org',
-    STELLIO_ENABLED: 'true',
-    STELLIO_BASE_URL: 'https://stellio.olpe.example.org',
+    STELLIO_API_URL: 'https://stellio.olpe.example.org',
     TTI_TENANT_ID: 'kreisstadtolpe',
     TTI_APP_ID: 'smarte-thermostate',
-    TTI_DOWNLINK_MODE: 'push',
-    APP_TIMEZONE: 'Europe/Berlin',
-    DEFAULT_SETBACK_TEMPERATURE: '16',
     ...initialEnv
   };
 
@@ -81,19 +73,32 @@ function executeFunctionNode(nodeDef, msg, sandbox) {
   return fn(msg, sandbox.global, sandbox.env, sandbox.node, Buffer);
 }
 
-test('node-red/flows.json ist strukturell intakt, nutzt nur Core-Nodes und alle Verknuepfungen sind gueltig', () => {
+test('node-red/flows.json enthaelt nur den Uplink-Empfang-Flow + schluesselfertige Stellio-Gruppe mit gueltigen Verknuepfungen', () => {
   const flows = JSON.parse(fs.readFileSync(FLOWS_PATH, 'utf8'));
-  assert.ok(Array.isArray(flows) && flows.length > 50);
+  assert.ok(Array.isArray(flows) && flows.length >= 18);
 
   const byId = new Map(flows.map((n) => [n.id, n]));
-  const tabIds = new Set(flows.filter((n) => n.type === 'tab').map((n) => n.id));
-  assert.equal(tabIds.size, 4);
+  const tabs = flows.filter((n) => n.type === 'tab');
+  assert.equal(tabs.length, 1);
+  const tabId = tabs[0].id;
+
+  // Schluesselfertige Stellio-Gruppe ("Send to platform") mit exakt den Original-IDs pruefen
+  assert.ok(byId.has('0355d8f45f33b64f'));
+  assert.ok(byId.has('5481a9d05288841d'));
+  assert.ok(byId.has('48d9ff0a686605bf'));
+  assert.ok(byId.has('292be7e0f0463966'));
+  assert.ok(byId.has('e829f4fdf3a69987'));
+  assert.equal(byId.get('0355d8f45f33b64f').name, 'Send to platform');
 
   for (const node of flows) {
     assert.ok(ALLOWED_CORE_TYPES.has(node.type), `Nicht unterstuetzter Node-Typ: ${node.type}`);
 
     if (!['tab', 'mqtt-broker', 'tls-config'].includes(node.type)) {
-      assert.ok(tabIds.has(node.z), `Node ${node.id} verweist auf fehlenden Tab ${node.z}`);
+      assert.equal(node.z, tabId, `Node ${node.id} liegt nicht auf dem Uplink-Tab`);
+    }
+
+    if (node.g) {
+      assert.ok(byId.has(node.g), `Node ${node.id} verweist auf fehlende Gruppe ${node.g}`);
     }
 
     if (Array.isArray(node.wires)) {
@@ -104,23 +109,16 @@ test('node-red/flows.json ist strukturell intakt, nutzt nur Core-Nodes und alle 
         }
       }
     }
-
-    if (node.type === 'link out' || node.type === 'link in') {
-      assert.ok(Array.isArray(node.links) && node.links.length > 0, `Link-Node ${node.id} hat keine Verknuepfungen`);
-      for (const linkedId of node.links) {
-        assert.ok(byId.has(linkedId), `Link-Node ${node.id} verweist auf fehlende Node ${linkedId}`);
-      }
-    }
   }
 });
 
-test('Echte Node-RED Function-Nodes aus flows.json verarbeiten Vicki-, dnt- & Fehler-Payloads sowie Downlinks & Zeitplaene in VM-Sandbox', () => {
+test('Echte Node-RED Function-Nodes verarbeiten Vicki, dnt LW-eTRV/-C & Fehler und uebergeben korrekt an Stellio Prepare POST', () => {
   const flows = JSON.parse(fs.readFileSync(FLOWS_PATH, 'utf8'));
   const byId = new Map(flows.map((n) => [n.id, n]));
   const sandbox = createSandboxHelpers();
-  const demo = buildDemoDataset(new Date('2026-12-10T16:30:00Z')); // 17:30 CET
+  const demo = buildDemoDataset(new Date('2026-12-10T16:30:00Z'));
 
-  // 1. Tab 1 Uplink Pipeline fuer Vicki, dnt LW-eTRV und dnt LW-eTRV-C durchlaufen
+  // 1. Vicki, dnt LW-eTRV und dnt LW-eTRV-C Uplinks durch die Pipeline bis Stellio Prepare POST
   for (const uplink of demo.uplinks) {
     const unwrapRes = executeFunctionNode(byId.get('fn-unwrap-detect'), { payload: uplink }, sandbox);
     assert.ok(Array.isArray(unwrapRes) && unwrapRes[0] && !unwrapRes[1]);
@@ -131,88 +129,22 @@ test('Echte Node-RED Function-Nodes aus flows.json verarbeiten Vicki-, dnt- & Fe
     const mergedRes = executeFunctionNode(byId.get('fn-validate-merge'), mappedMsg, sandbox);
     assert.ok(Array.isArray(mergedRes) && mergedRes[0] && !mergedRes[1]);
 
-    const entity = mergedRes[0].ngsiLdEntity;
-    assert.equal(entity.type, ENTITY_TYPE);
-    assert.ok(entity.id.startsWith('urn:ngsi-ld:SmartThermostat:'));
+    const toStellioMsg = mergedRes[0];
+    assert.ok(Array.isArray(toStellioMsg.payload) && toStellioMsg.payload.length === 1);
+    assert.equal(toStellioMsg.payload[0].type, ENTITY_TYPE);
+
+    // Schluesselfertigen Stellio "Prepare POST" Node ausfuehren
+    const prepared = executeFunctionNode(byId.get('5481a9d05288841d'), toStellioMsg, sandbox);
+    assert.equal(prepared.url, 'https://stellio.olpe.example.org/ngsi-ld/v1/entityOperations/upsert?options=update');
+    assert.equal(prepared.headers['Content-Type'], 'application/ld+json');
+    assert.equal(prepared.headers['NGSILD-Tenant'], 'ds_infrastructure');
+    assert.equal(prepared.payload[0].type, ENTITY_TYPE);
   }
 
-  // 2. Fehlerhaften Payload aus Tab 1 pruefen und in Tab 4 speichern
+  // 2. Fehlerhafter Payload (uplink_normalized ohne decoded_payload) wird im Fehlerprotokoll gespeichert
   const faultyRes = executeFunctionNode(byId.get('fn-unwrap-detect'), { payload: demo.faultyPayloads[0] }, sandbox);
   assert.ok(Array.isArray(faultyRes) && !faultyRes[0] && faultyRes[1]);
   executeFunctionNode(byId.get('fn-store-error-log'), faultyRes[1], sandbox);
   assert.equal(sandbox.globalStore.thermostatErrors.length, 1);
   assert.equal(sandbox.globalStore.thermostatErrors[0].errorCode, 'MISSING_DECODED_PAYLOAD');
-
-  // 3. Tab 2 Downlink-Encoder pruefen (Vicki + dnt LW-eTRV-C)
-  const prepDown = executeFunctionNode(
-    byId.get('fn-prepare-downlink'),
-    { deviceId: 'gs-hohen-thermostat-64', targetTemperature: 21.5, childLock: true },
-    sandbox
-  );
-  const encodedVicki = executeFunctionNode(byId.get('fn-encode-vicki-downlink'), prepDown[0], sandbox);
-  const ttiMsg = executeFunctionNode(byId.get('fn-build-tti-downlink'), encodedVicki[0], sandbox);
-  assert.equal(ttiMsg.topic, 'v3/smarte-thermostate@kreisstadtolpe/devices/gs-hohen-thermostat-64/down/push');
-  assert.equal(
-    ttiMsg.payload.downlinks[0].frm_payload,
-    Buffer.from('5100D70701', 'hex').toString('base64')
-  );
-
-  const prepDownDnt = executeFunctionNode(
-    byId.get('fn-prepare-downlink'),
-    { deviceId: 'sporthalle-foyer-etrv-c', targetTemperature: 21.0, childLock: true },
-    sandbox
-  );
-  const encodedDnt = executeFunctionNode(byId.get('fn-encode-dnt-downlink'), prepDownDnt[0], sandbox);
-  const ttiDntMsg = executeFunctionNode(byId.get('fn-build-tti-downlink'), encodedDnt[0], sandbox);
-  assert.equal(ttiDntMsg.payload.downlinks[0].f_port, 10);
-  assert.equal(ttiDntMsg.payload.downlinks[0].frm_payload, Buffer.from('0D222A39033A', 'hex').toString('base64'));
-
-  // 4. Tab 3 Zeitplan-Evaluator pruefen
-  sandbox.globalStore.thermostatSchedules = [
-    {
-      id: 'sched_vm_test',
-      title: 'Testabend',
-      type: 'once',
-      date: '2026-12-10',
-      weekdays: [],
-      startTime: '00:00',
-      endTime: '23:59',
-      eventTemperature: 22,
-      returnTemperature: 16,
-      childLockDuringEvent: 'unchanged',
-      childLockAfterEvent: 'unchanged',
-      deviceIds: ['gs-hohen-thermostat-64'],
-      enabled: true,
-      status: 'scheduled'
-    }
-  ];
-  const schedRes = executeFunctionNode(byId.get('fn-evaluate-schedules'), {}, sandbox);
-  assert.ok(Array.isArray(schedRes) && Array.isArray(schedRes[0]) && schedRes[0].length === 1);
-  assert.equal(schedRes[0][0].targetTemperature, 22);
-
-  // 5. Tab 4 UI & API Nodes pruefen (Demo-Seed, Overview, Control, UI HTML)
-  const freshSandbox = createSandboxHelpers();
-  const seedRes = executeFunctionNode(byId.get('fn-seed-demo'), { payload: {} }, freshSandbox);
-  assert.equal(seedRes.statusCode, 200);
-  assert.equal(seedRes.payload.count, 3);
-
-  const overviewRes = executeFunctionNode(byId.get('fn-get-overview'), { payload: {} }, freshSandbox);
-  assert.equal(overviewRes.statusCode, 200);
-  assert.equal(overviewRes.payload.thermostats.length, 3);
-  assert.ok(overviewRes.payload.errors.length >= 2);
-
-  const ctrlRes = executeFunctionNode(
-    byId.get('fn-control-thermostat'),
-    {
-      req: { params: { deviceId: 'gs-hohen-thermostat-64' } },
-      payload: { targetTemperature: 20.5, childLock: false }
-    },
-    freshSandbox
-  );
-  assert.equal(ctrlRes[0].statusCode, 200);
-  assert.equal(ctrlRes[1].deviceId, 'gs-hohen-thermostat-64');
-
-  const uiRes = executeFunctionNode(byId.get('fn-serve-ui'), {}, freshSandbox);
-  assert.equal(uiRes.statusCode, 200);
-  assert.ok(uiRes.payload.includes('Smarte Thermostate'));
 });
