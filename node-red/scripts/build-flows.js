@@ -11,7 +11,6 @@ const path = require('path');
 
 const ROOT_DIR = path.resolve(__dirname, '../..');
 const SRC_DIR = path.join(ROOT_DIR, 'src');
-const DASHBOARD_DIR = path.join(ROOT_DIR, 'dashboard');
 const EXAMPLES_DIR = path.join(ROOT_DIR, 'Projektbeschreibung', 'Beispiele');
 const OUTPUT_FILE = path.join(ROOT_DIR, 'node-red', 'flows.json');
 
@@ -37,23 +36,6 @@ function loadJsonExample(filename) {
   return JSON.parse(fs.readFileSync(fullPath, 'utf8'));
 }
 
-/**
- * Baut aus dashboard/index.html, dashboard/styles.css und dashboard/app.js
- * ein eigenstaendiges HTML-Dokument, das direkt ueber Node-RED (GET /thermostate)
- * ausgeliefert werden kann.
- *
- * @returns {string} Standalone-HTML fuer das Thermostat-Dashboard
- */
-function buildStandaloneDashboardHtml() {
-  const html = fs.readFileSync(path.join(DASHBOARD_DIR, 'index.html'), 'utf8');
-  const css = fs.readFileSync(path.join(DASHBOARD_DIR, 'styles.css'), 'utf8');
-  const js = fs.readFileSync(path.join(DASHBOARD_DIR, 'app.js'), 'utf8');
-
-  return html
-    .replace('<link rel="stylesheet" href="./styles.css" />', `<style>\n${css}\n</style>`)
-    .replace('<script src="./app.js"></script>', `<script>\n${js}\n</script>`);
-}
-
 function buildFlows() {
   const { buildDemoDataset } = require(path.join(SRC_DIR, 'demo', 'demoFixtures.js'));
   const demo = buildDemoDataset(new Date('2026-12-10T12:00:00.000Z'));
@@ -68,17 +50,14 @@ function buildFlows() {
   const mapVickiCode = loadCleanModuleCode('uplink/mapVickiPayload.js');
   const mapDntCode = loadCleanModuleCode('uplink/mapDntPayload.js');
   const validateNgsiCode = loadCleanModuleCode('uplink/validateAndBuildNgsiLd.js');
-  const standaloneDashboardHtml = buildStandaloneDashboardHtml();
 
   const TAB_ID = 'tab-uplink-empfang';
-  const TAB_DASHBOARD_ID = 'tab-thermostat-uebersicht';
 
   // Feste IDs fuer die Uplink-Pipeline; die Stellio-Gruppe behaelt ihre Original-IDs aus stellio_flow.json
   const IDS = {
     tlsConfig: 'cfg-tti-tls',
     mqttBroker: 'cfg-tti-mqtt-broker',
     tabUplink: TAB_ID,
-    tabDashboard: TAB_DASHBOARD_ID,
 
     cmtOverview: 'cmt-uplink-overview',
     grpInputs: 'grp-uplink-inputs',
@@ -94,7 +73,6 @@ function buildFlows() {
     fnMapDnt: 'fn-map-dnt',
     fnUnknownFamily: 'fn-unknown-family',
     fnValidateMerge: 'fn-validate-merge',
-    linkOutToDashboard: 'link-out-to-dashboard',
 
     // Schluesselfertige Stellio-Gruppe aus stellio_flow.json
     grpStellio: '0355d8f45f33b64f',
@@ -114,21 +92,7 @@ function buildFlows() {
     injectGetTemps: 'n-inject-get-temps',
     injectResetTemps: 'n-inject-reset-temps',
     fnGetResetTemps: 'fn-get-reset-temps',
-    debugTemps: 'n-debug-temps',
-
-    // Tab 2: Dynamische Thermostat-Uebersicht (HTTP-Dashboard)
-    cmtDashboardOverview: 'cmt-dashboard-overview',
-    grpDashboardHttp: 'grp-dashboard-http',
-    httpInDashboard: 'n-http-in-dashboard',
-    fnServeDashboard: 'fn-serve-dashboard',
-    httpResDashboard: 'n-http-res-dashboard',
-    httpInDashboardApi: 'n-http-in-dashboard-api',
-    fnGetDashboardData: 'fn-get-dashboard-data',
-    httpResDashboardApi: 'n-http-res-dashboard-api',
-
-    grpDashboardLive: 'grp-dashboard-live',
-    linkInDashboardUpdates: 'link-in-dashboard-updates',
-    fnDashboardLiveStatus: 'fn-dashboard-live-status'
+    debugTemps: 'n-debug-temps'
   };
 
   // ============================================================================
@@ -454,120 +418,6 @@ node.status({
 return msg;
 `.trim();
 
-  const fnServeDashboardCode = `
-// -----------------------------------------------------------------------------
-// Liefert den Dashboard-Prototypen (/dashboard) als eigenstaendige HTML-Seite aus
-// -----------------------------------------------------------------------------
-msg.headers = {
-  'Content-Type': 'text/html; charset=utf-8',
-  'Cache-Control': 'no-cache'
-};
-msg.payload = ${JSON.stringify(standaloneDashboardHtml)};
-return msg;
-`.trim();
-
-  const fnGetDashboardDataCode = `
-// -----------------------------------------------------------------------------
-// API-Endpunkt GET /api/thermostate
-// Liest alle automatisch erfassten Thermostate aus dem globalen Kontext
-// (global.thermostats) inklusive vorheriger und aktueller Temperaturen.
-// -----------------------------------------------------------------------------
-const thermostats = global.get('thermostats') || {};
-const list = Object.values(thermostats)
-  .sort((a, b) => String(a.deviceId || '').localeCompare(String(b.deviceId || '')))
-  .map((item) => {
-    const ist = typeof item.temperature === 'number' ? item.temperature : null;
-    const soll = typeof item.targetTemperature === 'number' ? item.targetTemperature : null;
-    const ventil = typeof item.openLevel === 'number' ? item.openLevel : null;
-    const kindersicherung = typeof item.childLock === 'boolean' ? item.childLock : null;
-    const betriebsmodus = item.operatingMode || null;
-    const prev = item.previousReading || null;
-
-    const aktuell = {
-      istTemperatur: ist,
-      sollTemperatur: soll,
-      ventilOeffnungProzent: ventil,
-      kindersicherung,
-      betriebsmodus,
-      zeitstempel: item.dateObserved || null
-    };
-
-    const vorherig = prev
-      ? {
-          istTemperatur: prev.temperature,
-          sollTemperatur: prev.targetTemperature,
-          ventilOeffnungProzent: prev.openLevel,
-          kindersicherung: prev.childLock,
-          betriebsmodus: prev.operatingMode,
-          zeitstempel: prev.dateObserved
-        }
-      : null;
-
-    const aenderungen = prev
-      ? {
-          sollTemperaturGeaendert: prev.targetTemperature !== soll,
-          sollTemperaturDelta:
-            soll !== null && typeof prev.targetTemperature === 'number'
-              ? Math.round((soll - prev.targetTemperature) * 100) / 100
-              : null,
-          istTemperaturDelta:
-            ist !== null && typeof prev.temperature === 'number'
-              ? Math.round((ist - prev.temperature) * 100) / 100
-              : null,
-          kindersicherungGeaendert: prev.childLock !== kindersicherung,
-          betriebsmodusGeaendert: prev.operatingMode !== betriebsmodus
-        }
-      : null;
-
-    return {
-      deviceId: item.deviceId,
-      name: item.name || item.deviceId,
-      modell: item.modelName || item.deviceFamily || 'unbekannt',
-      einheit: '°C',
-      aktuell,
-      vorherig,
-      aenderungen
-    };
-  });
-
-msg.headers = {
-  'Content-Type': 'application/json; charset=utf-8',
-  'Cache-Control': 'no-store'
-};
-msg.payload = {
-  ok: true,
-  count: list.length,
-  updatedAt: new Date().toISOString(),
-  thermostats: list
-};
-
-node.status({
-  fill: list.length > 0 ? 'blue' : 'yellow',
-  shape: list.length > 0 ? 'dot' : 'ring',
-  text: list.length + ' Thermostat(e) ausgeliefert'
-});
-
-return msg;
-`.trim();
-
-  const fnDashboardLiveStatusCode = `
-// -----------------------------------------------------------------------------
-// Empfaengt Live-Benachrichtigungen ueber Link-Node aus Tab "Uplink Empfang"
-// und zeigt im Node-Status an, welches Thermostat zuletzt gemeldet hat.
-// -----------------------------------------------------------------------------
-const thermostats = global.get('thermostats') || {};
-const count = Object.keys(thermostats).length;
-const deviceId = msg.thermostat?.deviceId || 'unbekannt';
-
-node.status({
-  fill: 'green',
-  shape: 'dot',
-  text: count + ' aktiv | zuletzt: ' + deviceId
-});
-
-return null;
-`.trim();
-
   // ============================================================================
   // Koordinaten-Offset fuer die schluesselfertige Stellio-Gruppe:
   // Original-Gruppe liegt bei (x=74, y=239). Wir verschieben sie sauber rechts
@@ -856,7 +706,7 @@ return null;
       wires: [[IDS.fnStoreError]]
     },
 
-    // Schritt 4: Zusammenfuehrung & Validierung -> direkt in Stellio-Flow & Dashboard-Tab
+    // Schritt 4: Zusammenfuehrung & Validierung -> direkt in Stellio-Flow
     {
       id: IDS.fnValidateMerge,
       type: 'function',
@@ -872,20 +722,9 @@ return null;
       x: 1300,
       y: 130,
       wires: [
-        [IDS.fnStellioPreparePost, IDS.linkOutToDashboard],
+        [IDS.fnStellioPreparePost],
         [IDS.fnStoreError]
       ]
-    },
-    {
-      id: IDS.linkOutToDashboard,
-      type: 'link out',
-      z: IDS.tabUplink,
-      name: 'An Thermostat-Übersicht (Tab 2)',
-      mode: 'link',
-      links: [IDS.linkInDashboardUpdates],
-      x: 1585,
-      y: 240,
-      wires: []
     },
 
     // Schritt 5: Schluesselfertiger Stellio-Flow (exakt aus stellio_flow.json uebernommen)
@@ -1161,187 +1000,6 @@ return null;
       x: 750,
       y: 440,
       wires: []
-    },
-
-    // =========================================================================
-    // TAB 2: Thermostat-Uebersicht (Dynamisches HTTP-Dashboard)
-    // =========================================================================
-    {
-      id: IDS.tabDashboard,
-      type: 'tab',
-      label: 'Thermostat-Übersicht',
-      disabled: false,
-      info: 'Dynamische Browser-Uebersicht fuer alle erfassten Thermostate (Vorherige vs. Aktuelle Werte). Aufruf ueber GET /thermostate.'
-    },
-    {
-      id: IDS.cmtDashboardOverview,
-      type: 'comment',
-      z: IDS.tabDashboard,
-      name: 'Dashboard-Prototyp: Browser-Aufruf unter /thermostate (Datenquelle: global.thermostats, Schutz ueber httpNodeAuth / Reverse-Proxy)',
-      info: 'Die Weboberflaeche wird aus /dashboard gebaut und zeigt fuer alle automatisch erfassten Thermostate links die vorherigen Werte (Ist/Soll) und rechts die aktuellen Werte (Ist/Soll).',
-      x: 470,
-      y: 40,
-      wires: []
-    },
-
-    // Gruppe: HTTP-Endpunkte fuer Dashboard HTML & JSON-API
-    {
-      id: IDS.grpDashboardHttp,
-      type: 'group',
-      z: IDS.tabDashboard,
-      name: 'Dashboard HTTP-Endpunkte (Browser-Übersicht & API)',
-      style: {
-        fill: '#e3f2fd',
-        label: true,
-        color: '#000000'
-      },
-      nodes: [
-        IDS.httpInDashboard,
-        IDS.fnServeDashboard,
-        IDS.httpResDashboard,
-        IDS.httpInDashboardApi,
-        IDS.fnGetDashboardData,
-        IDS.httpResDashboardApi
-      ],
-      x: 34,
-      y: 79,
-      w: 812,
-      h: 142
-    },
-    {
-      id: IDS.httpInDashboard,
-      type: 'http in',
-      z: IDS.tabDashboard,
-      g: IDS.grpDashboardHttp,
-      name: 'GET /thermostate',
-      url: '/thermostate',
-      method: 'get',
-      upload: false,
-      swaggerDoc: '',
-      x: 150,
-      y: 120,
-      wires: [[IDS.fnServeDashboard]]
-    },
-    {
-      id: IDS.fnServeDashboard,
-      type: 'function',
-      z: IDS.tabDashboard,
-      g: IDS.grpDashboardHttp,
-      name: 'Dashboard HTML ausliefern',
-      func: fnServeDashboardCode,
-      outputs: 1,
-      timeout: 0,
-      noerr: 0,
-      initialize: '',
-      finalize: '',
-      libs: [],
-      x: 440,
-      y: 120,
-      wires: [[IDS.httpResDashboard]]
-    },
-    {
-      id: IDS.httpResDashboard,
-      type: 'http response',
-      z: IDS.tabDashboard,
-      g: IDS.grpDashboardHttp,
-      name: 'HTML Response',
-      statusCode: '200',
-      headers: {},
-      x: 720,
-      y: 120,
-      wires: []
-    },
-    {
-      id: IDS.httpInDashboardApi,
-      type: 'http in',
-      z: IDS.tabDashboard,
-      g: IDS.grpDashboardHttp,
-      name: 'GET /api/thermostate',
-      url: '/api/thermostate',
-      method: 'get',
-      upload: false,
-      swaggerDoc: '',
-      x: 160,
-      y: 180,
-      wires: [[IDS.fnGetDashboardData]]
-    },
-    {
-      id: IDS.fnGetDashboardData,
-      type: 'function',
-      z: IDS.tabDashboard,
-      g: IDS.grpDashboardHttp,
-      name: 'Thermostat-Daten laden (Vorher vs. Aktuell)',
-      func: fnGetDashboardDataCode,
-      outputs: 1,
-      timeout: 0,
-      noerr: 0,
-      initialize: '',
-      finalize: '',
-      libs: [],
-      x: 440,
-      y: 180,
-      wires: [[IDS.httpResDashboardApi]]
-    },
-    {
-      id: IDS.httpResDashboardApi,
-      type: 'http response',
-      z: IDS.tabDashboard,
-      g: IDS.grpDashboardHttp,
-      name: 'JSON Response',
-      statusCode: '200',
-      headers: {},
-      x: 720,
-      y: 180,
-      wires: []
-    },
-
-    // Gruppe: Live-Eingang aus Tab 1 ("Uplink Empfang")
-    {
-      id: IDS.grpDashboardLive,
-      type: 'group',
-      z: IDS.tabDashboard,
-      name: 'Live-Anbindung aus Uplink Empfang',
-      style: {
-        fill: '#e8f5e9',
-        label: true,
-        color: '#000000'
-      },
-      nodes: [
-        IDS.linkInDashboardUpdates,
-        IDS.fnDashboardLiveStatus
-      ],
-      x: 34,
-      y: 259,
-      w: 580,
-      h: 82
-    },
-    {
-      id: IDS.linkInDashboardUpdates,
-      type: 'link in',
-      z: IDS.tabDashboard,
-      g: IDS.grpDashboardLive,
-      name: 'Live-Updates aus Uplink Empfang',
-      links: [IDS.linkOutToDashboard],
-      x: 170,
-      y: 300,
-      wires: [[IDS.fnDashboardLiveStatus]]
-    },
-    {
-      id: IDS.fnDashboardLiveStatus,
-      type: 'function',
-      z: IDS.tabDashboard,
-      g: IDS.grpDashboardLive,
-      name: 'Live-Status aktualisieren',
-      func: fnDashboardLiveStatusCode,
-      outputs: 1,
-      timeout: 0,
-      noerr: 0,
-      initialize: '',
-      finalize: '',
-      libs: [],
-      x: 460,
-      y: 300,
-      wires: []
     }
   ];
 
@@ -1357,6 +1015,5 @@ if (require.main === module) {
 
 module.exports = {
   buildFlows,
-  loadCleanModuleCode,
-  buildStandaloneDashboardHtml
+  loadCleanModuleCode
 };
