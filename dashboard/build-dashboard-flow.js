@@ -38,6 +38,7 @@ function buildDashboardFlow() {
     cmtOverview: 'cmt-dashboard-overview',
     grpHttp: 'grp-dashboard-http',
     httpInPage: 'n-http-in-dashboard',
+    swFormatRoute: 'sw-dashboard-format',
     fnServePage: 'fn-serve-dashboard',
     httpResPage: 'n-http-res-dashboard',
     httpInApi: 'n-http-in-dashboard-api',
@@ -59,7 +60,7 @@ return msg;
 
   const fnGetDataCode = `
 // -----------------------------------------------------------------------------
-// API-Endpunkt GET /api/thermostate
+// JSON-Daten fuer das Dashboard (GET /thermostate?format=json oder /thermostate/data)
 // Liest alle automatisch erfassten Thermostate aus dem globalen Kontext
 // (global.thermostats) inklusive vorheriger und aktueller Temperaturen.
 // -----------------------------------------------------------------------------
@@ -153,9 +154,9 @@ return msg;
       id: IDS.cmtOverview,
       type: 'comment',
       z: IDS.tabDashboard,
-      name: 'Dashboard-Prototyp: Browser-Aufruf unter /thermostate (Datenquelle: global.thermostats, Schutz ueber httpNodeAuth / Reverse-Proxy)',
+      name: 'Dashboard-Prototyp: Browser-Aufruf unter /thermostate (Datenabruf ueber /thermostate?format=json – funktioniert auch hinter Reverse-Proxy/Unterpfad)',
       info: 'Eigenstaendiger Node-RED Tab. Liest direkt aus global.thermostats, das vom Uplink-Empfangs-Flow automatisch befuellt wird.',
-      x: 470,
+      x: 520,
       y: 40,
       wires: []
     },
@@ -163,7 +164,7 @@ return msg;
       id: IDS.grpHttp,
       type: 'group',
       z: IDS.tabDashboard,
-      name: 'Dashboard HTTP-Endpunkte (Browser-Übersicht & API)',
+      name: 'Dashboard HTTP-Endpunkte (Browser-Übersicht & JSON-Daten)',
       style: {
         fill: '#e3f2fd',
         label: true,
@@ -171,6 +172,7 @@ return msg;
       },
       nodes: [
         IDS.httpInPage,
+        IDS.swFormatRoute,
         IDS.fnServePage,
         IDS.httpResPage,
         IDS.httpInApi,
@@ -179,7 +181,7 @@ return msg;
       ],
       x: 34,
       y: 79,
-      w: 812,
+      w: 972,
       h: 142
     },
     {
@@ -194,7 +196,29 @@ return msg;
       swaggerDoc: '',
       x: 150,
       y: 120,
-      wires: [[IDS.fnServePage]]
+      wires: [[IDS.swFormatRoute]]
+    },
+    {
+      id: IDS.swFormatRoute,
+      type: 'switch',
+      z: IDS.tabDashboard,
+      g: IDS.grpHttp,
+      name: 'HTML oder JSON?',
+      property: 'req.query.format',
+      propertyType: 'msg',
+      rules: [
+        { t: 'neq', v: 'json', vt: 'str' },
+        { t: 'eq', v: 'json', vt: 'str' }
+      ],
+      checkall: 'false',
+      repair: false,
+      outputs: 2,
+      x: 360,
+      y: 120,
+      wires: [
+        [IDS.fnServePage],
+        [IDS.fnGetData]
+      ]
     },
     {
       id: IDS.fnServePage,
@@ -209,7 +233,7 @@ return msg;
       initialize: '',
       finalize: '',
       libs: [],
-      x: 440,
+      x: 630,
       y: 120,
       wires: [[IDS.httpResPage]]
     },
@@ -221,7 +245,7 @@ return msg;
       name: 'HTML Response',
       statusCode: '200',
       headers: {},
-      x: 720,
+      x: 890,
       y: 120,
       wires: []
     },
@@ -230,12 +254,12 @@ return msg;
       type: 'http in',
       z: IDS.tabDashboard,
       g: IDS.grpHttp,
-      name: 'GET /api/thermostate',
-      url: '/api/thermostate',
+      name: 'GET /thermostate/data',
+      url: '/thermostate/data',
       method: 'get',
       upload: false,
       swaggerDoc: '',
-      x: 160,
+      x: 165,
       y: 180,
       wires: [[IDS.fnGetData]]
     },
@@ -252,7 +276,7 @@ return msg;
       initialize: '',
       finalize: '',
       libs: [],
-      x: 440,
+      x: 630,
       y: 180,
       wires: [[IDS.httpResApi]]
     },
@@ -264,7 +288,7 @@ return msg;
       name: 'JSON Response',
       statusCode: '200',
       headers: {},
-      x: 720,
+      x: 890,
       y: 180,
       wires: []
     }

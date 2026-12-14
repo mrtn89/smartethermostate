@@ -166,7 +166,9 @@
 
   async function loadThermostats() {
     try {
-      const response = await fetch('/api/thermostate', {
+      const apiUrl = `${window.location.pathname}?format=json`;
+      const response = await fetch(apiUrl, {
+        credentials: 'same-origin',
         headers: { Accept: 'application/json' }
       });
       if (!response.ok) {
