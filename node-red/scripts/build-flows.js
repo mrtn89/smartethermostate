@@ -262,11 +262,25 @@ if (!validation.valid) {
 const contextDomain = env.get('STELLIO_CONTEXT_DOMAIN') || '{{ DOMAIN }}';
 const ngsiLdEntity = buildNgsiLdEntity(validation.reading, { contextDomain });
 
-// Aktuellen Zustand pro Thermostat im persistenten Kontext ablegen
+// Aktuellen Zustand und vorherigen (vorletzten) Messwert pro Thermostat ablegen,
+// damit Einstellungsuebernahmen direkt verglichen werden koennen.
 const thermostats = global.get('thermostats') || {};
 const metadataMap = global.get('thermostatMeta') || {};
 const prev = thermostats[validation.reading.deviceId] || {};
 const meta = metadataMap[validation.reading.deviceId] || {};
+
+const previousReading = prev.dateObserved
+  ? {
+      dateObserved: prev.dateObserved,
+      temperature: typeof prev.temperature === 'number' ? prev.temperature : null,
+      targetTemperature: typeof prev.targetTemperature === 'number' ? prev.targetTemperature : null,
+      openLevel: typeof prev.openLevel === 'number' ? prev.openLevel : null,
+      childLock: typeof prev.childLock === 'boolean' ? prev.childLock : null,
+      operatingMode: prev.operatingMode || null,
+      openWindow: typeof prev.openWindow === 'boolean' ? prev.openWindow : null,
+      frostProtectionActive: typeof prev.frostProtectionActive === 'boolean' ? prev.frostProtectionActive : null
+    }
+  : null;
 
 thermostats[validation.reading.deviceId] = {
   ...prev,
@@ -276,6 +290,7 @@ thermostats[validation.reading.deviceId] = {
   description: meta.description || prev.description || validation.reading.description || '',
   deviceFamilyOverride: meta.deviceFamilyOverride || '',
   deviceFamily: msg.deviceFamily,
+  previousReading,
   lastEntity: ngsiLdEntity
 };
 global.set('thermostats', thermostats);
@@ -338,16 +353,56 @@ const list = Object.values(thermostatsMap)
   .map((item) => {
     const ist = typeof item.temperature === 'number' ? item.temperature : null;
     const soll = typeof item.targetTemperature === 'number' ? item.targetTemperature : null;
+    const ventil = typeof item.openLevel === 'number' ? item.openLevel : null;
+    const kindersicherung = typeof item.childLock === 'boolean' ? item.childLock : null;
+    const betriebsmodus = item.operatingMode || null;
+    const prev = item.previousReading || null;
+
+    const aktuell = {
+      istTemperatur: ist,
+      sollTemperatur: soll,
+      differenz: ist !== null && soll !== null ? Math.round((ist - soll) * 100) / 100 : null,
+      ventilOeffnungProzent: ventil,
+      kindersicherung,
+      betriebsmodus,
+      zeitstempel: item.dateObserved || null
+    };
+
+    const vorherig = prev
+      ? {
+          istTemperatur: prev.temperature,
+          sollTemperatur: prev.targetTemperature,
+          ventilOeffnungProzent: prev.openLevel,
+          kindersicherung: prev.childLock,
+          betriebsmodus: prev.operatingMode,
+          zeitstempel: prev.dateObserved
+        }
+      : null;
+
+    const aenderungen = prev
+      ? {
+          sollTemperaturGeaendert: prev.targetTemperature !== soll,
+          sollTemperaturDelta:
+            soll !== null && typeof prev.targetTemperature === 'number'
+              ? Math.round((soll - prev.targetTemperature) * 100) / 100
+              : null,
+          istTemperaturDelta:
+            ist !== null && typeof prev.temperature === 'number'
+              ? Math.round((ist - prev.temperature) * 100) / 100
+              : null,
+          kindersicherungGeaendert: prev.childLock !== kindersicherung,
+          betriebsmodusGeaendert: prev.operatingMode !== betriebsmodus
+        }
+      : null;
+
     return {
       deviceId: item.deviceId,
       name: item.name || item.deviceId,
       modell: item.modelName || item.deviceFamily || 'unbekannt',
-      istTemperatur: ist,
-      sollTemperatur: soll,
       einheit: '°C',
-      differenz: ist !== null && soll !== null ? Math.round((ist - soll) * 100) / 100 : null,
-      ventilOeffnungProzent: typeof item.openLevel === 'number' ? item.openLevel : null,
-      letzteMeldung: item.dateObserved || null
+      aktuell,
+      vorherig,
+      aenderungen
     };
   });
 

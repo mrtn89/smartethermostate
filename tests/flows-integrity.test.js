@@ -155,8 +155,8 @@ test('Echte Node-RED Function-Nodes verarbeiten Vicki, dnt LW-eTRV/-C & Fehler u
   assert.equal(statusListRes.payload.length, 3);
   const vickiEntry = statusListRes.payload.find((entry) => entry.deviceId === 'gs-hohen-thermostat-64');
   assert.ok(vickiEntry);
-  assert.equal(vickiEntry.istTemperatur, 21.6);
-  assert.equal(vickiEntry.sollTemperatur, 21);
+  assert.equal(vickiEntry.aktuell.istTemperatur, 21.6);
+  assert.equal(vickiEntry.aktuell.sollTemperatur, 21);
 
   const resetRes = executeFunctionNode(byId.get('fn-get-reset-temps'), { topic: 'reset' }, sandbox);
   assert.equal(resetRes.count, 0);
