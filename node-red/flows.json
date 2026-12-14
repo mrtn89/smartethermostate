@@ -536,5 +536,125 @@
     "x": 1590,
     "y": 340,
     "wires": []
+  },
+  {
+    "id": "grp-thermostat-temp-overview",
+    "type": "group",
+    "z": "tab-uplink-empfang",
+    "name": "Thermostat Temperatur-Übersicht (manuelle Abfrage)",
+    "style": {
+      "fill": "#e8f5e9",
+      "label": true,
+      "color": "#000000"
+    },
+    "nodes": [
+      "n-inject-get-temps",
+      "n-inject-reset-temps",
+      "fn-get-reset-temps",
+      "n-debug-temps"
+    ],
+    "x": 34,
+    "y": 369,
+    "w": 840,
+    "h": 132
+  },
+  {
+    "id": "n-inject-get-temps",
+    "type": "inject",
+    "z": "tab-uplink-empfang",
+    "g": "grp-thermostat-temp-overview",
+    "name": "📋 Thermostat-Temperaturen anzeigen",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "get",
+    "payload": "",
+    "payloadType": "date",
+    "x": 200,
+    "y": 415,
+    "wires": [
+      [
+        "fn-get-reset-temps"
+      ]
+    ]
+  },
+  {
+    "id": "n-inject-reset-temps",
+    "type": "inject",
+    "z": "tab-uplink-empfang",
+    "g": "grp-thermostat-temp-overview",
+    "name": "🔄 Temperatur-Übersicht leeren",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "reset",
+    "payload": "",
+    "payloadType": "str",
+    "x": 190,
+    "y": 465,
+    "wires": [
+      [
+        "fn-get-reset-temps"
+      ]
+    ]
+  },
+  {
+    "id": "fn-get-reset-temps",
+    "type": "function",
+    "z": "tab-uplink-empfang",
+    "g": "grp-thermostat-temp-overview",
+    "name": "Get / Reset Thermostat Temperatures",
+    "func": "// -----------------------------------------------------------------------------\n// Manuelle Abfrage oder Zuruecksetzen der aktuellen Thermostat-Temperaturen\n// (Soll-Temperatur = eingestellt am Thermostat, Ist-Temperatur = vom Sensor ermittelt)\n// -----------------------------------------------------------------------------\nif (msg.topic === 'reset') {\n  global.set('thermostats', {});\n  node.status({ fill: 'green', shape: 'dot', text: 'Temperatur-Uebersicht geleert (0)' });\n  msg.payload = [];\n  msg.count = 0;\n  return msg;\n}\n\nconst thermostatsMap = global.get('thermostats') || {};\nconst list = Object.values(thermostatsMap)\n  .sort((a, b) => String(a.name || a.deviceId).localeCompare(String(b.name || b.deviceId), 'de'))\n  .map((item) => {\n    const ist = typeof item.temperature === 'number' ? item.temperature : null;\n    const soll = typeof item.targetTemperature === 'number' ? item.targetTemperature : null;\n    return {\n      deviceId: item.deviceId,\n      name: item.name || item.deviceId,\n      modell: item.modelName || item.deviceFamily || 'unbekannt',\n      istTemperatur: ist,\n      sollTemperatur: soll,\n      einheit: '°C',\n      differenz: ist !== null && soll !== null ? Math.round((ist - soll) * 100) / 100 : null,\n      ventilOeffnungProzent: typeof item.openLevel === 'number' ? item.openLevel : null,\n      letzteMeldung: item.dateObserved || null\n    };\n  });\n\nmsg.payload = list;\nmsg.count = list.length;\n\nnode.status({\n  fill: list.length > 0 ? 'blue' : 'yellow',\n  shape: list.length > 0 ? 'dot' : 'ring',\n  text: list.length + ' Thermostat(e) erfasst'\n});\n\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 490,
+    "y": 440,
+    "wires": [
+      [
+        "n-debug-temps"
+      ]
+    ]
+  },
+  {
+    "id": "n-debug-temps",
+    "type": "debug",
+    "z": "tab-uplink-empfang",
+    "g": "grp-thermostat-temp-overview",
+    "name": "debug Thermostat-Temperaturen",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "count & ' Thermostate'",
+    "statusType": "jsonata",
+    "x": 750,
+    "y": 440,
+    "wires": []
   }
 ]
