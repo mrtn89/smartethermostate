@@ -47,7 +47,8 @@ function createSandboxHelpers(initialGlobals = {}, initialEnv = {}) {
     },
     node: {
       warn: () => {},
-      error: () => {}
+      error: () => {},
+      status: () => {}
     }
   };
 }
@@ -147,4 +148,17 @@ test('Echte Node-RED Function-Nodes verarbeiten Vicki, dnt LW-eTRV/-C & Fehler u
   executeFunctionNode(byId.get('fn-store-error-log'), faultyRes[1], sandbox);
   assert.equal(sandbox.globalStore.thermostatErrors.length, 1);
   assert.equal(sandbox.globalStore.thermostatErrors[0].errorCode, 'MISSING_DECODED_PAYLOAD');
+
+  // 3. Manuelle Abfrage der eingestellten Soll- & gemessenen Ist-Temperaturen pruefen
+  const statusListRes = executeFunctionNode(byId.get('fn-get-reset-temps'), { topic: 'get' }, sandbox);
+  assert.equal(statusListRes.count, 3);
+  assert.equal(statusListRes.payload.length, 3);
+  const vickiEntry = statusListRes.payload.find((entry) => entry.deviceId === 'gs-hohen-thermostat-64');
+  assert.ok(vickiEntry);
+  assert.equal(vickiEntry.aktuell.istTemperatur, 21.6);
+  assert.equal(vickiEntry.aktuell.sollTemperatur, 21);
+
+  const resetRes = executeFunctionNode(byId.get('fn-get-reset-temps'), { topic: 'reset' }, sandbox);
+  assert.equal(resetRes.count, 0);
+  assert.equal(resetRes.payload.length, 0);
 });

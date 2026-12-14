@@ -85,7 +85,14 @@ function buildFlows() {
     grpErrors: 'grp-uplink-errors',
     catchUplink: 'n-catch-uplink',
     fnStoreError: 'fn-store-error-log',
-    debugErrors: 'n-debug-errors'
+    debugErrors: 'n-debug-errors',
+
+    // Manuelle Temperatur-Abfrage (Soll- & Ist-Temperatur je Thermostat)
+    grpTempOverview: 'grp-thermostat-temp-overview',
+    injectGetTemps: 'n-inject-get-temps',
+    injectResetTemps: 'n-inject-reset-temps',
+    fnGetResetTemps: 'fn-get-reset-temps',
+    debugTemps: 'n-debug-temps'
   };
 
   // ============================================================================
@@ -255,11 +262,25 @@ if (!validation.valid) {
 const contextDomain = env.get('STELLIO_CONTEXT_DOMAIN') || '{{ DOMAIN }}';
 const ngsiLdEntity = buildNgsiLdEntity(validation.reading, { contextDomain });
 
-// Aktuellen Zustand pro Thermostat im persistenten Kontext ablegen
+// Aktuellen Zustand und vorherigen (vorletzten) Messwert pro Thermostat ablegen,
+// damit Einstellungsuebernahmen direkt verglichen werden koennen.
 const thermostats = global.get('thermostats') || {};
 const metadataMap = global.get('thermostatMeta') || {};
 const prev = thermostats[validation.reading.deviceId] || {};
 const meta = metadataMap[validation.reading.deviceId] || {};
+
+const previousReading = prev.dateObserved
+  ? {
+      dateObserved: prev.dateObserved,
+      temperature: typeof prev.temperature === 'number' ? prev.temperature : null,
+      targetTemperature: typeof prev.targetTemperature === 'number' ? prev.targetTemperature : null,
+      openLevel: typeof prev.openLevel === 'number' ? prev.openLevel : null,
+      childLock: typeof prev.childLock === 'boolean' ? prev.childLock : null,
+      operatingMode: prev.operatingMode || null,
+      openWindow: typeof prev.openWindow === 'boolean' ? prev.openWindow : null,
+      frostProtectionActive: typeof prev.frostProtectionActive === 'boolean' ? prev.frostProtectionActive : null
+    }
+  : null;
 
 thermostats[validation.reading.deviceId] = {
   ...prev,
@@ -269,6 +290,7 @@ thermostats[validation.reading.deviceId] = {
   description: meta.description || prev.description || validation.reading.description || '',
   deviceFamilyOverride: meta.deviceFamilyOverride || '',
   deviceFamily: msg.deviceFamily,
+  previousReading,
   lastEntity: ngsiLdEntity
 };
 global.set('thermostats', thermostats);
@@ -309,6 +331,90 @@ const updated = appendErrorRecord(existing, record, MAX_ERROR_LOG_ENTRIES);
 global.set('thermostatErrors', updated);
 
 msg.payload = record;
+return msg;
+`.trim();
+
+  const fnGetResetTempsCode = `
+// -----------------------------------------------------------------------------
+// Manuelle Abfrage oder Zuruecksetzen der aktuellen Thermostat-Temperaturen
+// (Soll-Temperatur = eingestellt am Thermostat, Ist-Temperatur = vom Sensor ermittelt)
+// -----------------------------------------------------------------------------
+if (msg.topic === 'reset') {
+  global.set('thermostats', {});
+  node.status({ fill: 'green', shape: 'dot', text: 'Temperatur-Uebersicht geleert (0)' });
+  msg.payload = [];
+  msg.count = 0;
+  return msg;
+}
+
+const thermostatsMap = global.get('thermostats') || {};
+const list = Object.values(thermostatsMap)
+  .sort((a, b) => String(a.name || a.deviceId).localeCompare(String(b.name || b.deviceId), 'de'))
+  .map((item) => {
+    const ist = typeof item.temperature === 'number' ? item.temperature : null;
+    const soll = typeof item.targetTemperature === 'number' ? item.targetTemperature : null;
+    const ventil = typeof item.openLevel === 'number' ? item.openLevel : null;
+    const kindersicherung = typeof item.childLock === 'boolean' ? item.childLock : null;
+    const betriebsmodus = item.operatingMode || null;
+    const prev = item.previousReading || null;
+
+    const aktuell = {
+      istTemperatur: ist,
+      sollTemperatur: soll,
+      differenz: ist !== null && soll !== null ? Math.round((ist - soll) * 100) / 100 : null,
+      ventilOeffnungProzent: ventil,
+      kindersicherung,
+      betriebsmodus,
+      zeitstempel: item.dateObserved || null
+    };
+
+    const vorherig = prev
+      ? {
+          istTemperatur: prev.temperature,
+          sollTemperatur: prev.targetTemperature,
+          ventilOeffnungProzent: prev.openLevel,
+          kindersicherung: prev.childLock,
+          betriebsmodus: prev.operatingMode,
+          zeitstempel: prev.dateObserved
+        }
+      : null;
+
+    const aenderungen = prev
+      ? {
+          sollTemperaturGeaendert: prev.targetTemperature !== soll,
+          sollTemperaturDelta:
+            soll !== null && typeof prev.targetTemperature === 'number'
+              ? Math.round((soll - prev.targetTemperature) * 100) / 100
+              : null,
+          istTemperaturDelta:
+            ist !== null && typeof prev.temperature === 'number'
+              ? Math.round((ist - prev.temperature) * 100) / 100
+              : null,
+          kindersicherungGeaendert: prev.childLock !== kindersicherung,
+          betriebsmodusGeaendert: prev.operatingMode !== betriebsmodus
+        }
+      : null;
+
+    return {
+      deviceId: item.deviceId,
+      name: item.name || item.deviceId,
+      modell: item.modelName || item.deviceFamily || 'unbekannt',
+      einheit: '°C',
+      aktuell,
+      vorherig,
+      aenderungen
+    };
+  });
+
+msg.payload = list;
+msg.count = list.length;
+
+node.status({
+  fill: list.length > 0 ? 'blue' : 'yellow',
+  shape: list.length > 0 ? 'dot' : 'ring',
+  text: list.length + ' Thermostat(e) erfasst'
+});
+
 return msg;
 `.trim();
 
@@ -793,6 +899,106 @@ return msg;
       statusType: 'msg',
       x: 1590,
       y: 340,
+      wires: []
+    },
+
+    // Gruppe: Manuelle Temperatur-Abfrage (Soll- & Ist-Temperatur je Thermostat)
+    {
+      id: IDS.grpTempOverview,
+      type: 'group',
+      z: IDS.tabUplink,
+      name: 'Thermostat Temperatur-Übersicht (manuelle Abfrage)',
+      style: {
+        fill: '#e8f5e9',
+        label: true,
+        color: '#000000'
+      },
+      nodes: [
+        IDS.injectGetTemps,
+        IDS.injectResetTemps,
+        IDS.fnGetResetTemps,
+        IDS.debugTemps
+      ],
+      x: 34,
+      y: 369,
+      w: 840,
+      h: 132
+    },
+    {
+      id: IDS.injectGetTemps,
+      type: 'inject',
+      z: IDS.tabUplink,
+      g: IDS.grpTempOverview,
+      name: '📋 Thermostat-Temperaturen anzeigen',
+      props: [
+        { p: 'payload' },
+        { p: 'topic', vt: 'str' }
+      ],
+      repeat: '',
+      crontab: '',
+      once: false,
+      onceDelay: 0.1,
+      topic: 'get',
+      payload: '',
+      payloadType: 'date',
+      x: 200,
+      y: 415,
+      wires: [[IDS.fnGetResetTemps]]
+    },
+    {
+      id: IDS.injectResetTemps,
+      type: 'inject',
+      z: IDS.tabUplink,
+      g: IDS.grpTempOverview,
+      name: '🔄 Temperatur-Übersicht leeren',
+      props: [
+        { p: 'payload' },
+        { p: 'topic', vt: 'str' }
+      ],
+      repeat: '',
+      crontab: '',
+      once: false,
+      onceDelay: 0.1,
+      topic: 'reset',
+      payload: '',
+      payloadType: 'str',
+      x: 190,
+      y: 465,
+      wires: [[IDS.fnGetResetTemps]]
+    },
+    {
+      id: IDS.fnGetResetTemps,
+      type: 'function',
+      z: IDS.tabUplink,
+      g: IDS.grpTempOverview,
+      name: 'Get / Reset Thermostat Temperatures',
+      func: fnGetResetTempsCode,
+      outputs: 1,
+      timeout: 0,
+      noerr: 0,
+      initialize: '',
+      finalize: '',
+      libs: [],
+      x: 490,
+      y: 440,
+      wires: [[IDS.debugTemps]]
+    },
+    {
+      id: IDS.debugTemps,
+      type: 'debug',
+      z: IDS.tabUplink,
+      g: IDS.grpTempOverview,
+      name: 'debug Thermostat-Temperaturen',
+      active: true,
+      tosidebar: true,
+      console: false,
+      tostatus: true,
+      complete: 'payload',
+      targetType: 'msg',
+      statusVal: 'count & \' Thermostate\'',
+      statusType: 'jsonata',
+      x: 750,
+      y: 440,
       wires: []
     }
   ];
