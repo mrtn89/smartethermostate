@@ -85,7 +85,7 @@
     "z": "tab-uplink-empfang",
     "g": "grp-uplink-inputs",
     "name": "TTI MQTT Uplink",
-    "topic": "v3/${TTI_APP_ID}@${TTI_TENANT_ID}/devices/+/up",
+    "topic": "v3/+/devices/+/up",
     "qos": "1",
     "datatype": "utf8",
     "broker": "cfg-tti-mqtt-broker",

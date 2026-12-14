@@ -519,7 +519,7 @@ return msg;
       z: IDS.tabUplink,
       g: IDS.grpInputs,
       name: 'TTI MQTT Uplink',
-      topic: 'v3/${TTI_APP_ID}@${TTI_TENANT_ID}/devices/+/up',
+      topic: 'v3/+/devices/+/up',
       qos: '1',
       datatype: 'utf8',
       broker: IDS.mqttBroker,
