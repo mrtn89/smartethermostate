@@ -4,15 +4,15 @@
     "type": "tab",
     "label": "Thermostat-Übersicht",
     "disabled": false,
-    "info": "Eigenstaendiger Flow fuer die dynamische Browser-Uebersicht aller erfassten Thermostate (Vorherige vs. Aktuelle Werte). Aufruf ueber GET /thermostate."
+    "info": "Eigenstaendiger Flow fuer die dynamische Browser-Uebersicht aller erfassten Thermostate (Vorherige vs. Aktuelle Werte). Aufruf ueber GET /thermostate mit Basic-Auth-Pruefung ueber DASHBOARD_AUTH_USER und DASHBOARD_AUTH_PASS."
   },
   {
     "id": "cmt-dashboard-overview",
     "type": "comment",
     "z": "tab-thermostat-uebersicht",
-    "name": "Dashboard-Prototyp: Browser-Aufruf unter /thermostate (Datenabruf ueber /thermostate?format=json – funktioniert auch hinter Reverse-Proxy/Unterpfad)",
+    "name": "Zugriffsschutz: Basic Auth im Flow (DASHBOARD_AUTH_USER & DASHBOARD_AUTH_PASS in Tab-Umgebungsvariablen setzen | Zielzustand: APISIX-Gateway, siehe docs/sicherheit-und-zugriff.md)",
     "info": "Eigenstaendiger Node-RED Tab. Liest direkt aus global.thermostats, das vom Uplink-Empfangs-Flow automatisch befuellt wird.",
-    "x": 520,
+    "x": 610,
     "y": 40,
     "wires": []
   },
@@ -20,7 +20,7 @@
     "id": "grp-dashboard-http",
     "type": "group",
     "z": "tab-thermostat-uebersicht",
-    "name": "Dashboard HTTP-Endpunkte (Browser-Übersicht & JSON-Daten)",
+    "name": "Dashboard HTTP-Endpunkt (geschützt per Basic Auth – HTML & JSON)",
     "style": {
       "fill": "#e3f2fd",
       "label": true,
@@ -28,17 +28,18 @@
     },
     "nodes": [
       "n-http-in-dashboard",
+      "fn-dashboard-auth",
+      "n-http-res-auth-error",
       "sw-dashboard-format",
       "fn-serve-dashboard",
       "n-http-res-dashboard",
-      "n-http-in-dashboard-api",
       "fn-get-dashboard-data",
       "n-http-res-dashboard-api"
     ],
     "x": 34,
     "y": 79,
-    "w": 972,
-    "h": 142
+    "w": 1172,
+    "h": 162
   },
   {
     "id": "n-http-in-dashboard",
@@ -50,11 +51,35 @@
     "method": "get",
     "upload": false,
     "swaggerDoc": "",
-    "x": 150,
+    "x": 145,
+    "y": 120,
+    "wires": [
+      [
+        "fn-dashboard-auth"
+      ]
+    ]
+  },
+  {
+    "id": "fn-dashboard-auth",
+    "type": "function",
+    "z": "tab-thermostat-uebersicht",
+    "g": "grp-dashboard-http",
+    "name": "Basic Auth prüfen",
+    "func": "// -----------------------------------------------------------------------------\n// Basic-Auth-Pruefung pro Endpunkt (Option 2, siehe docs/sicherheit-und-zugriff.md)\n// Zugangsdaten werden ueber Umgebungsvariablen gesetzt (Tab-Eigenschaften -> Env\n// oder Container-Env), niemals im Klartext im Git-Repo:\n//   DASHBOARD_AUTH_USER\n//   DASHBOARD_AUTH_PASS\n//\n// Ausgang 1 -> Zugriff erlaubt (weiter zu HTML/JSON-Auslieferung)\n// Ausgang 2 -> Zugriff verweigert (HTTP 401 / 429 / 503)\n// -----------------------------------------------------------------------------\nconst expectedUser = String(env.get('DASHBOARD_AUTH_USER') || '').trim();\nconst expectedPass = String(env.get('DASHBOARD_AUTH_PASS') || '');\n\n// Fail-Closed: Ohne konfigurierte Zugangsdaten bleibt der Endpunkt geschlossen\nif (!expectedUser || !expectedPass) {\n  msg.statusCode = 503;\n  msg.headers = { 'Content-Type': 'text/plain; charset=utf-8' };\n  msg.payload = 'Dashboard-Zugriffsschutz nicht konfiguriert: Bitte DASHBOARD_AUTH_USER und DASHBOARD_AUTH_PASS in den Node-RED Tab-Umgebungsvariablen setzen.';\n  node.status({ fill: 'red', shape: 'ring', text: 'Auth nicht konfiguriert' });\n  return [null, msg];\n}\n\n// Einfacher Brute-Force-Schutz pro Client-IP (max. 5 Fehlversuche, danach 60s Sperre)\nconst clientIp =\n  (msg.req?.headers?.['x-forwarded-for'] || '').split(',')[0].trim() ||\n  msg.req?.ip ||\n  'unknown';\nconst now = Date.now();\nconst failures = flow.get('dashboardAuthFailures') || {};\nconst entry = failures[clientIp];\n\nif (entry && entry.blockedUntil && entry.blockedUntil > now) {\n  const retrySec = Math.ceil((entry.blockedUntil - now) / 1000);\n  msg.statusCode = 429;\n  msg.headers = {\n    'Content-Type': 'text/plain; charset=utf-8',\n    'Retry-After': String(retrySec)\n  };\n  msg.payload = 'Zu viele fehlgeschlagene Anmeldeversuche. Bitte in ' + retrySec + ' Sekunden erneut versuchen.';\n  return [null, msg];\n}\n\nconst authHeader = msg.req?.headers?.authorization || '';\nif (authHeader.startsWith('Basic ')) {\n  const decoded = Buffer.from(authHeader.slice(6), 'base64').toString('utf8');\n  const separatorIndex = decoded.indexOf(':');\n  if (separatorIndex !== -1) {\n    const user = decoded.slice(0, separatorIndex);\n    const pass = decoded.slice(separatorIndex + 1);\n\n    if (user === expectedUser && pass === expectedPass) {\n      if (failures[clientIp]) {\n        delete failures[clientIp];\n        flow.set('dashboardAuthFailures', failures);\n      }\n      node.status({ fill: 'green', shape: 'dot', text: 'Login OK (' + user + ')' });\n      return [msg, null];\n    }\n  }\n\n  // Fehlversuch zaehlen (nur wenn tatsaechlich ein falscher Login gesendet wurde)\n  const count = (entry && entry.count ? entry.count : 0) + 1;\n  failures[clientIp] = {\n    count,\n    blockedUntil: count >= 5 ? now + 60000 : 0\n  };\n  flow.set('dashboardAuthFailures', failures);\n  node.status({ fill: 'yellow', shape: 'ring', text: 'Fehlversuch (' + count + '/5)' });\n}\n\nmsg.statusCode = 401;\nmsg.headers = {\n  'WWW-Authenticate': 'Basic realm=\"Smarte Thermostate\"',\n  'Content-Type': 'text/plain; charset=utf-8'\n};\nmsg.payload = 'Anmeldung erforderlich';\nreturn [null, msg];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 365,
     "y": 120,
     "wires": [
       [
         "sw-dashboard-format"
+      ],
+      [
+        "n-http-res-auth-error"
       ]
     ]
   },
@@ -81,7 +106,7 @@
     "checkall": "false",
     "repair": false,
     "outputs": 2,
-    "x": 360,
+    "x": 590,
     "y": 120,
     "wires": [
       [
@@ -91,6 +116,18 @@
         "fn-get-dashboard-data"
       ]
     ]
+  },
+  {
+    "id": "n-http-res-auth-error",
+    "type": "http response",
+    "z": "tab-thermostat-uebersicht",
+    "g": "grp-dashboard-http",
+    "name": "Auth-Fehler (401/429/503)",
+    "statusCode": "",
+    "headers": {},
+    "x": 615,
+    "y": 200,
+    "wires": []
   },
   {
     "id": "fn-serve-dashboard",
@@ -105,7 +142,7 @@
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 630,
+    "x": 865,
     "y": 120,
     "wires": [
       [
@@ -121,27 +158,9 @@
     "name": "HTML Response",
     "statusCode": "200",
     "headers": {},
-    "x": 890,
+    "x": 1105,
     "y": 120,
     "wires": []
-  },
-  {
-    "id": "n-http-in-dashboard-api",
-    "type": "http in",
-    "z": "tab-thermostat-uebersicht",
-    "g": "grp-dashboard-http",
-    "name": "GET /thermostate/data",
-    "url": "/thermostate/data",
-    "method": "get",
-    "upload": false,
-    "swaggerDoc": "",
-    "x": 165,
-    "y": 180,
-    "wires": [
-      [
-        "fn-get-dashboard-data"
-      ]
-    ]
   },
   {
     "id": "fn-get-dashboard-data",
@@ -149,15 +168,15 @@
     "z": "tab-thermostat-uebersicht",
     "g": "grp-dashboard-http",
     "name": "Thermostat-Daten laden (Vorher vs. Aktuell)",
-    "func": "// -----------------------------------------------------------------------------\n// JSON-Daten fuer das Dashboard (GET /thermostate?format=json oder /thermostate/data)\n// Liest alle automatisch erfassten Thermostate aus dem globalen Kontext\n// (global.thermostats) inklusive vorheriger und aktueller Temperaturen.\n// -----------------------------------------------------------------------------\nconst thermostats = global.get('thermostats') || {};\nconst list = Object.values(thermostats)\n  .sort((a, b) => String(a.deviceId || '').localeCompare(String(b.deviceId || '')))\n  .map((item) => {\n    const ist = typeof item.temperature === 'number' ? item.temperature : null;\n    const soll = typeof item.targetTemperature === 'number' ? item.targetTemperature : null;\n    const ventil = typeof item.openLevel === 'number' ? item.openLevel : null;\n    const kindersicherung = typeof item.childLock === 'boolean' ? item.childLock : null;\n    const betriebsmodus = item.operatingMode || null;\n    const prev = item.previousReading || null;\n\n    const aktuell = {\n      istTemperatur: ist,\n      sollTemperatur: soll,\n      ventilOeffnungProzent: ventil,\n      kindersicherung,\n      betriebsmodus,\n      zeitstempel: item.dateObserved || null\n    };\n\n    const vorherig = prev\n      ? {\n          istTemperatur: prev.temperature,\n          sollTemperatur: prev.targetTemperature,\n          ventilOeffnungProzent: prev.openLevel,\n          kindersicherung: prev.childLock,\n          betriebsmodus: prev.operatingMode,\n          zeitstempel: prev.dateObserved\n        }\n      : null;\n\n    const aenderungen = prev\n      ? {\n          sollTemperaturGeaendert: prev.targetTemperature !== soll,\n          sollTemperaturDelta:\n            soll !== null && typeof prev.targetTemperature === 'number'\n              ? Math.round((soll - prev.targetTemperature) * 100) / 100\n              : null,\n          istTemperaturDelta:\n            ist !== null && typeof prev.temperature === 'number'\n              ? Math.round((ist - prev.temperature) * 100) / 100\n              : null,\n          kindersicherungGeaendert: prev.childLock !== kindersicherung,\n          betriebsmodusGeaendert: prev.operatingMode !== betriebsmodus\n        }\n      : null;\n\n    return {\n      deviceId: item.deviceId,\n      name: item.name || item.deviceId,\n      modell: item.modelName || item.deviceFamily || 'unbekannt',\n      einheit: '°C',\n      aktuell,\n      vorherig,\n      aenderungen\n    };\n  });\n\nmsg.headers = {\n  'Content-Type': 'application/json; charset=utf-8',\n  'Cache-Control': 'no-store'\n};\nmsg.payload = {\n  ok: true,\n  count: list.length,\n  updatedAt: new Date().toISOString(),\n  thermostats: list\n};\n\nnode.status({\n  fill: list.length > 0 ? 'blue' : 'yellow',\n  shape: list.length > 0 ? 'dot' : 'ring',\n  text: list.length + ' Thermostat(e) ausgeliefert'\n});\n\nreturn msg;",
+    "func": "// -----------------------------------------------------------------------------\n// JSON-Daten fuer das Dashboard (GET /thermostate?format=json)\n// Liest alle automatisch erfassten Thermostate aus dem globalen Kontext\n// (global.thermostats) inklusive vorheriger und aktueller Temperaturen.\n// -----------------------------------------------------------------------------\nconst thermostats = global.get('thermostats') || {};\nconst list = Object.values(thermostats)\n  .sort((a, b) => String(a.deviceId || '').localeCompare(String(b.deviceId || '')))\n  .map((item) => {\n    const ist = typeof item.temperature === 'number' ? item.temperature : null;\n    const soll = typeof item.targetTemperature === 'number' ? item.targetTemperature : null;\n    const ventil = typeof item.openLevel === 'number' ? item.openLevel : null;\n    const kindersicherung = typeof item.childLock === 'boolean' ? item.childLock : null;\n    const betriebsmodus = item.operatingMode || null;\n    const prev = item.previousReading || null;\n\n    const aktuell = {\n      istTemperatur: ist,\n      sollTemperatur: soll,\n      ventilOeffnungProzent: ventil,\n      kindersicherung,\n      betriebsmodus,\n      zeitstempel: item.dateObserved || null\n    };\n\n    const vorherig = prev\n      ? {\n          istTemperatur: prev.temperature,\n          sollTemperatur: prev.targetTemperature,\n          ventilOeffnungProzent: prev.openLevel,\n          kindersicherung: prev.childLock,\n          betriebsmodus: prev.operatingMode,\n          zeitstempel: prev.dateObserved\n        }\n      : null;\n\n    const aenderungen = prev\n      ? {\n          sollTemperaturGeaendert: prev.targetTemperature !== soll,\n          sollTemperaturDelta:\n            soll !== null && typeof prev.targetTemperature === 'number'\n              ? Math.round((soll - prev.targetTemperature) * 100) / 100\n              : null,\n          istTemperaturDelta:\n            ist !== null && typeof prev.temperature === 'number'\n              ? Math.round((ist - prev.temperature) * 100) / 100\n              : null,\n          kindersicherungGeaendert: prev.childLock !== kindersicherung,\n          betriebsmodusGeaendert: prev.operatingMode !== betriebsmodus\n        }\n      : null;\n\n    return {\n      deviceId: item.deviceId,\n      name: item.name || item.deviceId,\n      modell: item.modelName || item.deviceFamily || 'unbekannt',\n      einheit: '°C',\n      aktuell,\n      vorherig,\n      aenderungen\n    };\n  });\n\nmsg.headers = {\n  'Content-Type': 'application/json; charset=utf-8',\n  'Cache-Control': 'no-store'\n};\nmsg.payload = {\n  ok: true,\n  count: list.length,\n  updatedAt: new Date().toISOString(),\n  thermostats: list\n};\n\nnode.status({\n  fill: list.length > 0 ? 'blue' : 'yellow',\n  shape: list.length > 0 ? 'dot' : 'ring',\n  text: list.length + ' Thermostat(e) ausgeliefert'\n});\n\nreturn msg;",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 630,
-    "y": 180,
+    "x": 865,
+    "y": 200,
     "wires": [
       [
         "n-http-res-dashboard-api"
@@ -172,8 +191,8 @@
     "name": "JSON Response",
     "statusCode": "200",
     "headers": {},
-    "x": 890,
-    "y": 180,
+    "x": 1105,
+    "y": 200,
     "wires": []
   }
 ]

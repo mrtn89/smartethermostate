@@ -1,11 +1,15 @@
 /**
  * @file build-dashboard-flow.js
  * @description Erzeugt einen eigenstaendigen Node-RED Flow (dashboard/dashboard-flow.json)
- * fuer den Tab "Thermostat-Uebersicht".
+ * fuer den Tab "Thermostat-Uebersicht" inklusive Basic-Auth-Absicherung pro Endpunkt.
  *
  * Der Flow ist komplett unabhaengig von node-red/flows.json und kann separat in Node-RED
  * importiert werden. Die Daten werden direkt aus dem gemeinsamen globalen Kontext
  * (global.thermostats) gelesen.
+ *
+ * Zugriffsschutz (siehe docs/sicherheit-und-zugriff.md):
+ * - Aktueller Stand: Basic Auth direkt im Flow ueber DASHBOARD_AUTH_USER / DASHBOARD_AUTH_PASS
+ * - Wuenschenswerter Zielzustand: Zentrale Absicherung ueber Plattform-API-Gateway (APISIX)
  */
 
 const fs = require('fs');
@@ -38,13 +42,94 @@ function buildDashboardFlow() {
     cmtOverview: 'cmt-dashboard-overview',
     grpHttp: 'grp-dashboard-http',
     httpInPage: 'n-http-in-dashboard',
+    fnAuthCheck: 'fn-dashboard-auth',
+    httpResAuthError: 'n-http-res-auth-error',
     swFormatRoute: 'sw-dashboard-format',
     fnServePage: 'fn-serve-dashboard',
     httpResPage: 'n-http-res-dashboard',
-    httpInApi: 'n-http-in-dashboard-api',
     fnGetData: 'fn-get-dashboard-data',
     httpResApi: 'n-http-res-dashboard-api'
   };
+
+  const fnAuthCheckCode = `
+// -----------------------------------------------------------------------------
+// Basic-Auth-Pruefung pro Endpunkt (Option 2, siehe docs/sicherheit-und-zugriff.md)
+// Zugangsdaten werden ueber Umgebungsvariablen gesetzt (Tab-Eigenschaften -> Env
+// oder Container-Env), niemals im Klartext im Git-Repo:
+//   DASHBOARD_AUTH_USER
+//   DASHBOARD_AUTH_PASS
+//
+// Ausgang 1 -> Zugriff erlaubt (weiter zu HTML/JSON-Auslieferung)
+// Ausgang 2 -> Zugriff verweigert (HTTP 401 / 429 / 503)
+// -----------------------------------------------------------------------------
+const expectedUser = String(env.get('DASHBOARD_AUTH_USER') || '').trim();
+const expectedPass = String(env.get('DASHBOARD_AUTH_PASS') || '');
+
+// Fail-Closed: Ohne konfigurierte Zugangsdaten bleibt der Endpunkt geschlossen
+if (!expectedUser || !expectedPass) {
+  msg.statusCode = 503;
+  msg.headers = { 'Content-Type': 'text/plain; charset=utf-8' };
+  msg.payload = 'Dashboard-Zugriffsschutz nicht konfiguriert: Bitte DASHBOARD_AUTH_USER und DASHBOARD_AUTH_PASS in den Node-RED Tab-Umgebungsvariablen setzen.';
+  node.status({ fill: 'red', shape: 'ring', text: 'Auth nicht konfiguriert' });
+  return [null, msg];
+}
+
+// Einfacher Brute-Force-Schutz pro Client-IP (max. 5 Fehlversuche, danach 60s Sperre)
+const clientIp =
+  (msg.req?.headers?.['x-forwarded-for'] || '').split(',')[0].trim() ||
+  msg.req?.ip ||
+  'unknown';
+const now = Date.now();
+const failures = flow.get('dashboardAuthFailures') || {};
+const entry = failures[clientIp];
+
+if (entry && entry.blockedUntil && entry.blockedUntil > now) {
+  const retrySec = Math.ceil((entry.blockedUntil - now) / 1000);
+  msg.statusCode = 429;
+  msg.headers = {
+    'Content-Type': 'text/plain; charset=utf-8',
+    'Retry-After': String(retrySec)
+  };
+  msg.payload = 'Zu viele fehlgeschlagene Anmeldeversuche. Bitte in ' + retrySec + ' Sekunden erneut versuchen.';
+  return [null, msg];
+}
+
+const authHeader = msg.req?.headers?.authorization || '';
+if (authHeader.startsWith('Basic ')) {
+  const decoded = Buffer.from(authHeader.slice(6), 'base64').toString('utf8');
+  const separatorIndex = decoded.indexOf(':');
+  if (separatorIndex !== -1) {
+    const user = decoded.slice(0, separatorIndex);
+    const pass = decoded.slice(separatorIndex + 1);
+
+    if (user === expectedUser && pass === expectedPass) {
+      if (failures[clientIp]) {
+        delete failures[clientIp];
+        flow.set('dashboardAuthFailures', failures);
+      }
+      node.status({ fill: 'green', shape: 'dot', text: 'Login OK (' + user + ')' });
+      return [msg, null];
+    }
+  }
+
+  // Fehlversuch zaehlen (nur wenn tatsaechlich ein falscher Login gesendet wurde)
+  const count = (entry && entry.count ? entry.count : 0) + 1;
+  failures[clientIp] = {
+    count,
+    blockedUntil: count >= 5 ? now + 60000 : 0
+  };
+  flow.set('dashboardAuthFailures', failures);
+  node.status({ fill: 'yellow', shape: 'ring', text: 'Fehlversuch (' + count + '/5)' });
+}
+
+msg.statusCode = 401;
+msg.headers = {
+  'WWW-Authenticate': 'Basic realm="Smarte Thermostate"',
+  'Content-Type': 'text/plain; charset=utf-8'
+};
+msg.payload = 'Anmeldung erforderlich';
+return [null, msg];
+`.trim();
 
   const fnServePageCode = `
 // -----------------------------------------------------------------------------
@@ -60,7 +145,7 @@ return msg;
 
   const fnGetDataCode = `
 // -----------------------------------------------------------------------------
-// JSON-Daten fuer das Dashboard (GET /thermostate?format=json oder /thermostate/data)
+// JSON-Daten fuer das Dashboard (GET /thermostate?format=json)
 // Liest alle automatisch erfassten Thermostate aus dem globalen Kontext
 // (global.thermostats) inklusive vorheriger und aktueller Temperaturen.
 // -----------------------------------------------------------------------------
@@ -148,15 +233,15 @@ return msg;
       type: 'tab',
       label: 'Thermostat-Übersicht',
       disabled: false,
-      info: 'Eigenstaendiger Flow fuer die dynamische Browser-Uebersicht aller erfassten Thermostate (Vorherige vs. Aktuelle Werte). Aufruf ueber GET /thermostate.'
+      info: 'Eigenstaendiger Flow fuer die dynamische Browser-Uebersicht aller erfassten Thermostate (Vorherige vs. Aktuelle Werte). Aufruf ueber GET /thermostate mit Basic-Auth-Pruefung ueber DASHBOARD_AUTH_USER und DASHBOARD_AUTH_PASS.'
     },
     {
       id: IDS.cmtOverview,
       type: 'comment',
       z: IDS.tabDashboard,
-      name: 'Dashboard-Prototyp: Browser-Aufruf unter /thermostate (Datenabruf ueber /thermostate?format=json – funktioniert auch hinter Reverse-Proxy/Unterpfad)',
+      name: 'Zugriffsschutz: Basic Auth im Flow (DASHBOARD_AUTH_USER & DASHBOARD_AUTH_PASS in Tab-Umgebungsvariablen setzen | Zielzustand: APISIX-Gateway, siehe docs/sicherheit-und-zugriff.md)',
       info: 'Eigenstaendiger Node-RED Tab. Liest direkt aus global.thermostats, das vom Uplink-Empfangs-Flow automatisch befuellt wird.',
-      x: 520,
+      x: 610,
       y: 40,
       wires: []
     },
@@ -164,7 +249,7 @@ return msg;
       id: IDS.grpHttp,
       type: 'group',
       z: IDS.tabDashboard,
-      name: 'Dashboard HTTP-Endpunkte (Browser-Übersicht & JSON-Daten)',
+      name: 'Dashboard HTTP-Endpunkt (geschützt per Basic Auth – HTML & JSON)',
       style: {
         fill: '#e3f2fd',
         label: true,
@@ -172,17 +257,18 @@ return msg;
       },
       nodes: [
         IDS.httpInPage,
+        IDS.fnAuthCheck,
+        IDS.httpResAuthError,
         IDS.swFormatRoute,
         IDS.fnServePage,
         IDS.httpResPage,
-        IDS.httpInApi,
         IDS.fnGetData,
         IDS.httpResApi
       ],
       x: 34,
       y: 79,
-      w: 972,
-      h: 142
+      w: 1172,
+      h: 162
     },
     {
       id: IDS.httpInPage,
@@ -194,9 +280,29 @@ return msg;
       method: 'get',
       upload: false,
       swaggerDoc: '',
-      x: 150,
+      x: 145,
       y: 120,
-      wires: [[IDS.swFormatRoute]]
+      wires: [[IDS.fnAuthCheck]]
+    },
+    {
+      id: IDS.fnAuthCheck,
+      type: 'function',
+      z: IDS.tabDashboard,
+      g: IDS.grpHttp,
+      name: 'Basic Auth prüfen',
+      func: fnAuthCheckCode,
+      outputs: 2,
+      timeout: 0,
+      noerr: 0,
+      initialize: '',
+      finalize: '',
+      libs: [],
+      x: 365,
+      y: 120,
+      wires: [
+        [IDS.swFormatRoute],
+        [IDS.httpResAuthError]
+      ]
     },
     {
       id: IDS.swFormatRoute,
@@ -213,12 +319,24 @@ return msg;
       checkall: 'false',
       repair: false,
       outputs: 2,
-      x: 360,
+      x: 590,
       y: 120,
       wires: [
         [IDS.fnServePage],
         [IDS.fnGetData]
       ]
+    },
+    {
+      id: IDS.httpResAuthError,
+      type: 'http response',
+      z: IDS.tabDashboard,
+      g: IDS.grpHttp,
+      name: 'Auth-Fehler (401/429/503)',
+      statusCode: '',
+      headers: {},
+      x: 615,
+      y: 200,
+      wires: []
     },
     {
       id: IDS.fnServePage,
@@ -233,7 +351,7 @@ return msg;
       initialize: '',
       finalize: '',
       libs: [],
-      x: 630,
+      x: 865,
       y: 120,
       wires: [[IDS.httpResPage]]
     },
@@ -245,23 +363,9 @@ return msg;
       name: 'HTML Response',
       statusCode: '200',
       headers: {},
-      x: 890,
+      x: 1105,
       y: 120,
       wires: []
-    },
-    {
-      id: IDS.httpInApi,
-      type: 'http in',
-      z: IDS.tabDashboard,
-      g: IDS.grpHttp,
-      name: 'GET /thermostate/data',
-      url: '/thermostate/data',
-      method: 'get',
-      upload: false,
-      swaggerDoc: '',
-      x: 165,
-      y: 180,
-      wires: [[IDS.fnGetData]]
     },
     {
       id: IDS.fnGetData,
@@ -276,8 +380,8 @@ return msg;
       initialize: '',
       finalize: '',
       libs: [],
-      x: 630,
-      y: 180,
+      x: 865,
+      y: 200,
       wires: [[IDS.httpResApi]]
     },
     {
@@ -288,8 +392,8 @@ return msg;
       name: 'JSON Response',
       statusCode: '200',
       headers: {},
-      x: 890,
-      y: 180,
+      x: 1105,
+      y: 200,
       wires: []
     }
   ];
