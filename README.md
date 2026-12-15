@@ -60,14 +60,15 @@ Projekt zur Integration, Standardisierung (Smart Data Models / NGSI-LD für Stel
   - [`stellio/customDataModels/Infrastructure/smartethermostate/SmartThermostat.json`](stellio/customDataModels/Infrastructure/smartethermostate/SmartThermostat.json)
 - [`node-red/`](node-red/) – Exportierbare Node-RED-Flows, Dashboard, persistente Konfiguration und lokaler Testserver
   - [`node-red/flows.json`](node-red/flows.json) – Uplink-Empfangs-Flow (`Uplink Empfang`) inkl. Stellio-Anbindung, Vorher/Aktuell-Vergleich und Raumzuordnung (`sensorPlacement`)
-  - [`node-red/dashboard/`](node-red/dashboard/) – Eigenständiges Thermostat-Dashboard (`index.html`, `styles.css`, `app.js`) inkl. Basic Auth, Raum-Bearbeitung & JSON-Export sowie separater Node-RED Flow ([`dashboard-flow.json`](node-red/dashboard/dashboard-flow.json), [`build-dashboard-flow.js`](node-red/dashboard/build-dashboard-flow.js))
+  - [`node-red/dashboard/`](node-red/dashboard/) – Eigenständiges Thermostat-Dashboard (`index.html`, `styles.css`, `app.js`) inkl. Basic Auth, Raum-Bearbeitung, Einzel-/Sammelsteuerung & JSON-Export sowie separater Node-RED Flow ([`dashboard-flow.json`](node-red/dashboard/dashboard-flow.json), [`build-dashboard-flow.js`](node-red/dashboard/build-dashboard-flow.js))
+  - [`node-red/downlink/`](node-red/downlink/) – Eigenständiger Downlink-Steuerungs-Flow ([`downlink-flow.json`](node-red/downlink/downlink-flow.json), [`build-downlink-flow.js`](node-red/downlink/build-downlink-flow.js)) für MClimate Vicki (`fPort 1`) & dnt LW-eTRV/-C (`fPort 10`) über TTI MQTT v3
   - [`node-red/settings.example.js`](node-red/settings.example.js) – Aktiviert `localfilesystem` Context-Speicher
   - [`node-red/scripts/build-flows.js`](node-red/scripts/build-flows.js) – Deterministischer Generator für `node-red/flows.json`
   - [`node-red/scripts/dev-server.js`](node-red/scripts/dev-server.js) – Lokaler Node.js-Server zur direkten Vorschau unter `/thermostate`
 - [`config/sensor-placements.json`](config/sensor-placements.json) – Menschenlesbare Start-Zuordnung von TTI-Geräte-IDs zu Räumen (`sensorPlacement`, erstellt aus `Projektbeschreibung/Sensorid_Raum_zuordnung.ods`)
 - [`docs/`](docs/) – Weiterführende Dokumentation:
   - [`docs/smart-data-model-mapping.md`](docs/smart-data-model-mapping.md)
-  - [`docs/downlink-protokoll.md`](docs/downlink-protokoll.md)
+  - [`docs/downlink-protokoll.md`](docs/downlink-protokoll.md) – End-to-End-Funktionsweise der Steuerung & verifizierte Downlink-Befehle
   - [`docs/hausmeister-kurzanleitung.md`](docs/hausmeister-kurzanleitung.md)
   - [`docs/sicherheit-und-zugriff.md`](docs/sicherheit-und-zugriff.md) – Zugriffsschutz (aktuell: Basic Auth pro Endpunkt im Flow; Zielzustand: APISIX-Gateway)
 - [`tests/`](tests/) – Automatisierte Tests für Uplink-Pipeline, Downlink-Encoder, Scheduler, Stellio-Konsistenz, Node-RED-Flows und API
@@ -102,13 +103,15 @@ npm run dev
    ```bash
    docker compose up -d
    ```
-   Oder die beiden getrennten Flows direkt in eine bestehende Node-RED-Instanz importieren:
+   Oder die drei getrennten Flows direkt in eine bestehende Node-RED-Instanz importieren:
    - [`node-red/flows.json`](node-red/flows.json) (Tab **Uplink Empfang** inkl. Stellio & Raumzuordnung)
    - [`node-red/dashboard/dashboard-flow.json`](node-red/dashboard/dashboard-flow.json) (Tab **Thermostat-Übersicht** unter `/thermostate`)
-3. Nach Änderungen an `src/`, `config/sensor-placements.json` oder `node-red/dashboard/` die Flows neu generieren:
+   - [`node-red/downlink/downlink-flow.json`](node-red/downlink/downlink-flow.json) (Tab **Downlink Steuerung** für TTI MQTT Downlinks)
+3. Nach Änderungen an `src/`, `config/sensor-placements.json`, `node-red/dashboard/` oder `node-red/downlink/` die Flows neu generieren:
    ```bash
    npm run build:flows
    npm run build:dashboard
+   npm run build:downlink
    ```
 
 ---

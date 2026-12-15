@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Dynamische Übersicht aller LoRaWAN-Heizkörperthermostate mit Vergleich von vorherigen und aktuellen Temperaturen." />
+  <meta name="description" content="Dynamische Übersicht und Steuerung aller LoRaWAN-Heizkörperthermostate mit Vergleich von vorherigen und aktuellen Temperaturen." />
   <title>Smarte Thermostate – Temperatur-Übersicht</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
@@ -14,7 +14,7 @@
         <div class="logo-badge" aria-hidden="true">°C</div>
         <div>
           <h1>Smarte Thermostate – Temperatur-Übersicht</h1>
-          <p class="subtitle">Automatische Übersicht aller gemeldeten Thermostate (Vorherige vs. Aktuelle Werte)</p>
+          <p class="subtitle">Automatische Übersicht &amp; Steuerung aller gemeldeten Thermostate (Vorherige vs. Aktuelle Werte)</p>
         </div>
       </div>
 
@@ -53,10 +53,19 @@
         <button type="button" class="filter-btn is-active" data-filter="all">Alle</button>
         <button type="button" class="filter-btn" data-filter="unassigned">Ohne Raum</button>
         <button type="button" class="filter-btn" data-filter="changed">Nur Soll geändert</button>
+        <button type="button" class="filter-btn" data-filter="frost">Frostschutz</button>
         <button type="button" class="filter-btn" data-filter="vicki">MClimate Vicki</button>
         <button type="button" class="filter-btn" data-filter="dnt">dnt LW-eTRV / -C</button>
       </div>
     </section>
+
+    <div id="bulk-bar" class="bulk-bar">
+      <strong id="bulk-count">0 Thermostate ausgewählt</strong>
+      <div class="bulk-actions">
+        <button type="button" class="btn-bulk-primary" id="btn-bulk-control">⚙ Gemeinsam steuern</button>
+        <button type="button" class="btn-bulk-clear" id="btn-bulk-clear">Auswahl aufheben</button>
+      </div>
+    </div>
 
     <div id="status-banner" class="status-banner" hidden></div>
 
@@ -65,10 +74,14 @@
         <table class="thermostat-table">
           <thead>
             <tr class="group-header-row">
+              <th rowspan="2" class="col-check">
+                <input id="select-all" type="checkbox" class="row-checkbox" aria-label="Alle auswählen" />
+              </th>
               <th rowspan="2" class="col-device">Raum / Thermostat</th>
               <th colspan="3" class="group-previous">Vorherige Werte (vorletzter Uplink)</th>
               <th colspan="3" class="group-current">Aktuelle Werte (letzter Uplink)</th>
               <th rowspan="2" class="col-change">Vergleich / Übernahme</th>
+              <th rowspan="2" class="col-action">Steuerung</th>
             </tr>
             <tr class="sub-header-row">
               <th class="col-prev">Gemessen (Ist)</th>
@@ -81,13 +94,94 @@
           </thead>
           <tbody id="thermostat-tbody">
             <tr>
-              <td colspan="8" class="empty-cell">Lade Thermostat-Daten...</td>
+              <td colspan="10" class="empty-cell">Lade Thermostat-Daten...</td>
             </tr>
           </tbody>
         </table>
       </div>
     </section>
   </main>
+
+  <div id="drawer-backdrop" class="drawer-backdrop"></div>
+
+  <aside id="control-drawer" class="control-drawer" aria-label="Thermostat steuern">
+    <div class="drawer-header">
+      <div>
+        <div id="drawer-kicker" class="drawer-kicker">Einzelsteuerung</div>
+        <h2 id="drawer-title" class="drawer-title">Thermostat</h2>
+        <p id="drawer-sub" class="drawer-sub">–</p>
+      </div>
+      <button type="button" id="btn-drawer-close" class="btn-close" aria-label="Schließen">✕</button>
+    </div>
+
+    <div class="drawer-body">
+      <div id="drawer-readings" class="drawer-readings">
+        <div class="reading-box">
+          <span>Gemessen (Ist)</span>
+          <strong id="drawer-curr-ist">–</strong>
+        </div>
+        <div class="reading-box">
+          <span>Eingestellt (Soll)</span>
+          <strong id="drawer-curr-soll">–</strong>
+        </div>
+      </div>
+
+      <div class="control-section">
+        <div class="control-label-row">
+          <span>Soll-Temperatur</span>
+          <span class="control-label-hint">5,0 – 30,0 °C</span>
+        </div>
+
+        <div class="temp-stepper">
+          <button type="button" id="btn-temp-minus" class="btn-step" aria-label="0,5 Grad kälter">−</button>
+          <div class="temp-readout">
+            <div id="drawer-temp-display" class="temp-readout-val">20,0 °C</div>
+            <div id="drawer-temp-note" class="temp-readout-note">Schrittweite 0,5 °C</div>
+          </div>
+          <button type="button" id="btn-temp-plus" class="btn-step" aria-label="0,5 Grad wärmer">+</button>
+        </div>
+
+        <div class="preset-row">
+          <button type="button" class="btn-preset" data-preset="16">16 °C Absenkung</button>
+          <button type="button" class="btn-preset" data-preset="20">20 °C Normal</button>
+          <button type="button" class="btn-preset" data-preset="21">21 °C Warm</button>
+        </div>
+      </div>
+
+      <div class="toggle-card">
+        <div>
+          <div class="toggle-title">Frostschutz (6,0 °C)</div>
+          <p class="toggle-desc">Senkt Soll-Temperatur auf 6,0 °C ab und merkt sich den vorherigen Wert für später.</p>
+        </div>
+        <label class="switch">
+          <input id="toggle-frost" type="checkbox" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div id="childlock-card" class="toggle-card">
+        <div>
+          <div class="toggle-title">Kindersicherung</div>
+          <p id="childlock-desc" class="toggle-desc">Sperrt die manuelle Bedienung direkt am Thermostat.</p>
+        </div>
+        <label class="switch">
+          <input id="toggle-childlock" type="checkbox" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="downlink-box">
+        <div><strong>Downlink-Vorschau (LoRaWAN Class A):</strong></div>
+        <div id="drawer-downlink-preview" class="downlink-hex">–</div>
+        <div>Wird über TTI eingereiht und beim nächsten regulären Uplink (ca. 10–15 Min.) übernommen.</div>
+      </div>
+    </div>
+
+    <div class="drawer-footer">
+      <button type="button" id="btn-drawer-cancel" class="btn-secondary">Abbrechen</button>
+      <button type="button" id="btn-drawer-send" class="btn-refresh">Änderung senden</button>
+    </div>
+  </aside>
 
   <script src="./app.js"></script>
 </body>

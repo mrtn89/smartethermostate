@@ -1,16 +1,11 @@
 /**
  * @file build-dashboard-flow.js
  * @description Erzeugt einen eigenstaendigen Node-RED Flow (node-red/dashboard/dashboard-flow.json)
- * fuer den Tab "Thermostat-Uebersicht" inklusive Basic-Auth-Absicherung pro Endpunkt
- * und persistenter Raumzuordnung (sensorPlacement -> sensor-placements.json).
+ * fuer den Tab "Thermostat-Uebersicht" inklusive Basic-Auth-Absicherung pro Endpunkt,
+ * persistenter Raumzuordnung (sensorPlacement -> sensor-placements.json) und
+ * Weiterleitung von Steuerbefehlen per Link-Out an Tab "Downlink Steuerung".
  *
- * Der Flow ist komplett unabhaengig von node-red/flows.json und kann separat in Node-RED
- * importiert werden. Die Daten werden direkt aus dem gemeinsamen globalen Kontext
- * (global.thermostats & global.sensorPlacements) gelesen bzw. aktualisiert.
- *
- * Zugriffsschutz (siehe docs/sicherheit-und-zugriff.md):
- * - Aktueller Stand: Basic Auth direkt im Flow ueber DASHBOARD_AUTH_USER / DASHBOARD_AUTH_PASS
- * - Wuenschenswerter Zielzustand: Zentrale Absicherung ueber Plattform-API-Gateway (APISIX)
+ * Alle Nodes sind uebersichtlich von links nach rechts ohne kreuzende Verbindungen angeordnet.
  */
 
 const fs = require('fs');
@@ -21,12 +16,6 @@ const ROOT_DIR = path.resolve(DASHBOARD_DIR, '../..');
 const DEFAULT_PLACEMENTS_FILE = path.join(ROOT_DIR, 'config', 'sensor-placements.json');
 const OUTPUT_FILE = path.join(DASHBOARD_DIR, 'dashboard-flow.json');
 
-/**
- * Baut aus index.html, styles.css und app.js ein eigenstaendiges HTML-Dokument
- * fuer die Auslieferung ueber Node-RED (GET /thermostate).
- *
- * @returns {string} Standalone-HTML fuer das Thermostat-Dashboard
- */
 function buildStandaloneDashboardHtml() {
   const html = fs.readFileSync(path.join(DASHBOARD_DIR, 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(DASHBOARD_DIR, 'styles.css'), 'utf8');
@@ -61,6 +50,9 @@ function buildDashboardFlow() {
     fnSavePlacement: 'fn-save-placement',
     httpResSave: 'n-http-res-save-placement',
     fileOutPlacements: 'n-file-out-dashboard-placements',
+    fnHandleControl: 'fn-handle-control-command',
+    httpResControl: 'n-http-res-control',
+    linkOutControl: 'link-out-dashboard-control',
     catchFileWrite: 'n-catch-dashboard-file',
     fnFileWriteStatus: 'fn-dashboard-file-status'
   };
@@ -147,21 +139,27 @@ return [null, msg];
 // Verteilt authentifizierte Anfragen an /thermostate:
 //   Ausgang 1 -> GET HTML (Dashboard-Oberflaeche)
 //   Ausgang 2 -> GET ?format=json (Thermostat-Daten + Raumzuordnungen)
-//   Ausgang 3 -> POST (Raumzuordnung speichern)
+//   Ausgang 3 -> POST action=setPlacement (Raumzuordnung speichern)
+//   Ausgang 4 -> POST action=sendControl (Steuerbefehl an Downlink-Tab)
 // -----------------------------------------------------------------------------
 const method = String(msg.req?.method || 'GET').toUpperCase();
 if (method === 'POST') {
-  return [null, null, msg];
+  const body = typeof msg.payload === 'string' ? JSON.parse(msg.payload || '{}') : (msg.payload || {});
+  msg.payload = body;
+  if (body.action === 'sendControl') {
+    return [null, null, null, msg];
+  }
+  return [null, null, msg, null];
 }
 if (msg.req?.query?.format === 'json') {
-  return [null, msg, null];
+  return [null, msg, null, null];
 }
-return [msg, null, null];
+return [msg, null, null, null];
 `.trim();
 
   const fnServePageCode = `
 // -----------------------------------------------------------------------------
-// Liefert das Dashboard (/dashboard) als eigenstaendige HTML-Seite aus
+// Liefert das Dashboard (/node-red/dashboard) als eigenstaendige HTML-Seite aus
 // -----------------------------------------------------------------------------
 msg.headers = {
   'Content-Type': 'text/html; charset=utf-8',
@@ -174,12 +172,16 @@ return msg;
   const fnGetDataCode = `
 // -----------------------------------------------------------------------------
 // JSON-Daten fuer das Dashboard (GET /thermostate?format=json)
-// Liest alle automatisch erfassten Thermostate (global.thermostats) und
-// kombiniert sie mit der aktuellen Raumzuordnung (global.sensorPlacements).
+// Liest global.thermostats, global.sensorPlacements, global.pendingCommands
+// und prueft automatisch, ob ein gesendeter Befehl durch einen neueren Uplink
+// bereits bestaetigt wurde.
 // -----------------------------------------------------------------------------
 const DEFAULT_PLACEMENTS = ${JSON.stringify(defaultPlacements)};
 const thermostats = global.get('thermostats') || {};
 const placements = global.get('sensorPlacements') || DEFAULT_PLACEMENTS;
+const pendingMap = { ...(global.get('pendingCommands') || {}) };
+const savedBeforeFrost = global.get('savedBeforeFrost') || {};
+let pendingChanged = false;
 
 const list = Object.values(thermostats)
   .sort((a, b) => String(a.deviceId || '').localeCompare(String(b.deviceId || ''), 'de', { numeric: true }))
@@ -195,6 +197,22 @@ const list = Object.values(thermostats)
       typeof rawPlacement === 'string' && rawPlacement.trim() !== '' && rawPlacement.trim() !== '-'
         ? rawPlacement.trim()
         : null;
+
+    // Pruefen, ob ein ausstehender Steuerbefehl inzwischen durch einen neueren Uplink uebernommen wurde
+    let pendingCommand = pendingMap[item.deviceId] || null;
+    if (pendingCommand && item.dateObserved && pendingCommand.sentAt) {
+      const obsMs = Date.parse(item.dateObserved);
+      const sentMs = Date.parse(pendingCommand.sentAt);
+      const tempMatches =
+        soll !== null &&
+        typeof pendingCommand.targetTemperature === 'number' &&
+        Math.abs(soll - pendingCommand.targetTemperature) <= 0.6;
+      if (!Number.isNaN(obsMs) && !Number.isNaN(sentMs) && obsMs > sentMs && tempMatches) {
+        delete pendingMap[item.deviceId];
+        pendingCommand = null;
+        pendingChanged = true;
+      }
+    }
 
     const aktuell = {
       istTemperatur: ist,
@@ -234,15 +252,22 @@ const list = Object.values(thermostats)
 
     return {
       deviceId: item.deviceId,
+      deviceFamily: item.deviceFamily || null,
       sensorPlacement,
       name: item.name || item.deviceId,
       modell: item.modelName || item.deviceFamily || 'unbekannt',
       einheit: '°C',
       aktuell,
       vorherig,
-      aenderungen
+      aenderungen,
+      pendingCommand,
+      savedBeforeFrost: savedBeforeFrost[item.deviceId] || null
     };
   });
+
+if (pendingChanged) {
+  global.set('pendingCommands', pendingMap);
+}
 
 msg.headers = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -267,15 +292,12 @@ return msg;
 
   const fnSavePlacementCode = `
 // -----------------------------------------------------------------------------
-// Speichert eine geaenderte oder neue Raumzuordnung (POST /thermostate)
-// Aktualisiert global.sensorPlacements, global.thermostats und schreibt die
-// Datei sensor-placements.json ueber Ausgang 2 auf die Festplatte.
-//
+// Speichert eine geaenderte oder neue Raumzuordnung (POST action=setPlacement)
 // Ausgang 1 -> HTTP JSON Response an den Browser
 // Ausgang 2 -> JSON-Inhalt an file-Node (sensor-placements.json)
 // -----------------------------------------------------------------------------
 const DEFAULT_PLACEMENTS = ${JSON.stringify(defaultPlacements)};
-const body = typeof msg.payload === 'string' ? JSON.parse(msg.payload || '{}') : (msg.payload || {});
+const body = msg.payload || {};
 const deviceId = typeof body.deviceId === 'string' ? body.deviceId.trim() : '';
 const sensorPlacement = typeof body.sensorPlacement === 'string' ? body.sensorPlacement.trim() : '';
 
@@ -293,7 +315,6 @@ if (sensorPlacement && sensorPlacement !== '-') {
   delete current[deviceId];
 }
 
-// Alphabetisch/numerisch sortiert speichern fuer optimale Lesbarkeit
 const sorted = {};
 Object.keys(current)
   .sort((a, b) => a.localeCompare(b, 'de', { numeric: true }))
@@ -303,24 +324,16 @@ Object.keys(current)
 
 global.set('sensorPlacements', sorted);
 
-// Direkt am bereits erfassten Thermostat im globalen Kontext nachziehen
 const thermostats = global.get('thermostats') || {};
 if (thermostats[deviceId]) {
   thermostats[deviceId].sensorPlacement = sorted[deviceId] || null;
   global.set('thermostats', thermostats);
 }
 
-node.status({
-  fill: 'green',
-  shape: 'dot',
-  text: 'Gespeichert: ' + deviceId
-});
+node.status({ fill: 'green', shape: 'dot', text: 'Raum gespeichert: ' + deviceId });
 
 msg.statusCode = 200;
-msg.headers = {
-  'Content-Type': 'application/json; charset=utf-8',
-  'Cache-Control': 'no-store'
-};
+msg.headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
 msg.payload = {
   ok: true,
   deviceId,
@@ -328,18 +341,99 @@ msg.payload = {
   placements: sorted
 };
 
-const fileMsg = {
-  payload: JSON.stringify(sorted, null, 2) + '\\n'
+return [msg, { payload: JSON.stringify(sorted, null, 2) + '\\n' }];
+`.trim();
+
+  const fnHandleControlCode = `
+// -----------------------------------------------------------------------------
+// Nimmt Einzel- oder Sammelsteuerbefehle entgegen (POST action=sendControl),
+// speichert den Wartestatus in global.pendingCommands und uebergibt jeden
+// Befehl ueber Ausgang 2 (Link-Out) an den separaten Tab "Downlink Steuerung".
+//
+// Ausgang 1 -> HTTP JSON Response an den Browser
+// Ausgang 2 -> Array von Steuerbefehlen an Link-Out ("Downlink Steuerung")
+// -----------------------------------------------------------------------------
+const body = msg.payload || {};
+const rawIds = Array.isArray(body.deviceIds)
+  ? body.deviceIds
+  : typeof body.deviceId === 'string'
+    ? [body.deviceId]
+    : [];
+const deviceIds = rawIds
+  .map((id) => String(id || '').trim())
+  .filter((id) => id.length > 0);
+
+const targetTemperature = Number(body.targetTemperature);
+const frostProtection = Boolean(body.frostProtection);
+const childLock = typeof body.childLock === 'boolean' ? body.childLock : null;
+
+if (deviceIds.length === 0 || !Number.isFinite(targetTemperature) || targetTemperature < 5 || targetTemperature > 30) {
+  msg.statusCode = 400;
+  msg.headers = { 'Content-Type': 'application/json; charset=utf-8' };
+  msg.payload = { ok: false, error: 'Ungueltige Geraeteauswahl oder Solltemperatur (5-30 °C).' };
+  return [msg, null];
+}
+
+const thermostats = global.get('thermostats') || {};
+const pendingMap = { ...(global.get('pendingCommands') || {}) };
+const savedBeforeFrost = { ...(global.get('savedBeforeFrost') || {}) };
+const nowIso = new Date().toISOString();
+const commandMessages = [];
+
+for (const deviceId of deviceIds) {
+  const dev = thermostats[deviceId] || {};
+  const prevSoll = typeof dev.targetTemperature === 'number' ? dev.targetTemperature : null;
+
+  if (frostProtection && prevSoll !== null && prevSoll > 6.0) {
+    savedBeforeFrost[deviceId] = prevSoll;
+  } else if (!frostProtection && targetTemperature > 6.0) {
+    savedBeforeFrost[deviceId] = targetTemperature;
+  }
+
+  pendingMap[deviceId] = {
+    targetTemperature,
+    frostProtection,
+    childLock,
+    sentAt: nowIso
+  };
+
+  commandMessages.push({
+    controlCommand: {
+      deviceId,
+      deviceFamily: dev.deviceFamily || null,
+      applicationId: dev.applicationId || null,
+      targetTemperature,
+      frostProtection,
+      childLock
+    }
+  });
+}
+
+global.set('pendingCommands', pendingMap);
+global.set('savedBeforeFrost', savedBeforeFrost);
+
+node.status({
+  fill: 'blue',
+  shape: 'dot',
+  text: commandMessages.length + ' Befehl(e) -> ' + targetTemperature.toFixed(1) + ' °C'
+});
+
+msg.statusCode = 200;
+msg.headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
+msg.payload = {
+  ok: true,
+  queuedCount: commandMessages.length,
+  deviceIds,
+  targetTemperature,
+  frostProtection,
+  childLock,
+  sentAt: nowIso
 };
 
-return [msg, fileMsg];
+return [msg, commandMessages];
 `.trim();
 
   const fnFileWriteStatusCode = `
-// -----------------------------------------------------------------------------
-// Faengt Schreibfehler auf sensor-placements.json ab (z. B. schreibgeschuetztes
-// Dateisystem), damit das Dashboard im Arbeitsspeicher stabil weiterarbeitet.
-// -----------------------------------------------------------------------------
 node.status({
   fill: 'yellow',
   shape: 'ring',
@@ -354,15 +448,15 @@ return null;
       type: 'tab',
       label: 'Thermostat-Übersicht',
       disabled: false,
-      info: 'Eigenstaendiger Flow fuer die dynamische Browser-Uebersicht aller erfassten Thermostate inkl. Basic Auth und editierbarer Raumzuordnung (sensorPlacement).'
+      info: 'Eigenstaendiger Flow fuer die dynamische Browser-Uebersicht aller erfassten Thermostate inkl. Basic Auth, editierbarer Raumzuordnung (sensorPlacement) und Anbindung an den separaten Tab "Downlink Steuerung".'
     },
     {
       id: IDS.cmtOverview,
       type: 'comment',
       z: IDS.tabDashboard,
-      name: 'Zugriffsschutz: Basic Auth im Flow (DASHBOARD_AUTH_USER & DASHBOARD_AUTH_PASS in Tab-Umgebungsvariablen setzen | Zielzustand: APISIX-Gateway, siehe docs/sicherheit-und-zugriff.md)',
-      info: 'Eigenstaendiger Node-RED Tab. Liest aus global.thermostats & global.sensorPlacements und speichert Raum-Aenderungen direkt in sensor-placements.json.',
-      x: 610,
+      name: 'Zugriffsschutz: Basic Auth im Flow (DASHBOARD_AUTH_USER & DASHBOARD_AUTH_PASS in Tab-Env) | Steuerbefehle gehen per Link-Out an Tab "Downlink Steuerung"',
+      info: 'Siehe docs/sicherheit-und-zugriff.md und docs/downlink-protokoll.md.',
+      x: 580,
       y: 40,
       wires: []
     },
@@ -370,7 +464,7 @@ return null;
       id: IDS.grpHttp,
       type: 'group',
       z: IDS.tabDashboard,
-      name: 'Dashboard HTTP-Endpunkt (geschützt per Basic Auth – HTML, JSON & Raumzuordnung speichern)',
+      name: 'Dashboard HTTP-Endpunkt (Basic Auth – HTML, JSON, Raumzuordnung & Steuerung)',
       style: {
         fill: '#e3f2fd',
         label: true,
@@ -389,13 +483,16 @@ return null;
         IDS.fnSavePlacement,
         IDS.httpResSave,
         IDS.fileOutPlacements,
+        IDS.fnHandleControl,
+        IDS.httpResControl,
+        IDS.linkOutControl,
         IDS.catchFileWrite,
         IDS.fnFileWriteStatus
       ],
       x: 34,
       y: 79,
-      w: 1272,
-      h: 322
+      w: 1322,
+      h: 442
     },
     {
       id: IDS.httpInPage,
@@ -450,20 +547,21 @@ return null;
       type: 'function',
       z: IDS.tabDashboard,
       g: IDS.grpHttp,
-      name: 'Anfrage routen (HTML / JSON / POST)',
+      name: 'Anfrage routen (HTML / JSON / Raum / Steuerung)',
       func: fnRouteRequestCode,
-      outputs: 3,
+      outputs: 4,
       timeout: 0,
       noerr: 0,
       initialize: '',
       finalize: '',
       libs: [],
-      x: 645,
+      x: 660,
       y: 150,
       wires: [
         [IDS.fnServePage],
         [IDS.fnGetData],
-        [IDS.fnSavePlacement]
+        [IDS.fnSavePlacement],
+        [IDS.fnHandleControl]
       ]
     },
     {
@@ -475,7 +573,7 @@ return null;
       statusCode: '',
       headers: {},
       x: 625,
-      y: 250,
+      y: 255,
       wires: []
     },
     {
@@ -491,7 +589,7 @@ return null;
       initialize: '',
       finalize: '',
       libs: [],
-      x: 940,
+      x: 985,
       y: 120,
       wires: [[IDS.httpResPage]]
     },
@@ -503,7 +601,7 @@ return null;
       name: 'HTML Response',
       statusCode: '200',
       headers: {},
-      x: 1185,
+      x: 1235,
       y: 120,
       wires: []
     },
@@ -520,7 +618,7 @@ return null;
       initialize: '',
       finalize: '',
       libs: [],
-      x: 935,
+      x: 980,
       y: 185,
       wires: [[IDS.httpResApi]]
     },
@@ -532,7 +630,7 @@ return null;
       name: 'JSON Response',
       statusCode: '200',
       headers: {},
-      x: 1185,
+      x: 1235,
       y: 185,
       wires: []
     },
@@ -549,8 +647,8 @@ return null;
       initialize: '',
       finalize: '',
       libs: [],
-      x: 935,
-      y: 255,
+      x: 980,
+      y: 265,
       wires: [
         [IDS.httpResSave],
         [IDS.fileOutPlacements]
@@ -561,10 +659,10 @@ return null;
       type: 'http response',
       z: IDS.tabDashboard,
       g: IDS.grpHttp,
-      name: 'Speicher-Response',
+      name: 'Raum-Response',
       statusCode: '',
       headers: {},
-      x: 1185,
+      x: 1235,
       y: 245,
       wires: []
     },
@@ -580,8 +678,52 @@ return null;
       createDir: true,
       overwriteFile: 'true',
       encoding: 'utf8',
-      x: 1185,
-      y: 305,
+      x: 1235,
+      y: 300,
+      wires: []
+    },
+    {
+      id: IDS.fnHandleControl,
+      type: 'function',
+      z: IDS.tabDashboard,
+      g: IDS.grpHttp,
+      name: 'Steuerbefehl an Downlink-Tab',
+      func: fnHandleControlCode,
+      outputs: 2,
+      timeout: 0,
+      noerr: 0,
+      initialize: '',
+      finalize: '',
+      libs: [],
+      x: 985,
+      y: 385,
+      wires: [
+        [IDS.httpResControl],
+        [IDS.linkOutControl]
+      ]
+    },
+    {
+      id: IDS.httpResControl,
+      type: 'http response',
+      z: IDS.tabDashboard,
+      g: IDS.grpHttp,
+      name: 'Steuer-Response',
+      statusCode: '',
+      headers: {},
+      x: 1235,
+      y: 365,
+      wires: []
+    },
+    {
+      id: IDS.linkOutControl,
+      type: 'link out',
+      z: IDS.tabDashboard,
+      g: IDS.grpHttp,
+      name: 'An Downlink Steuerung (Tab 3)',
+      mode: 'link',
+      links: ['link-in-downlink-control'],
+      x: 1245,
+      y: 425,
       wires: []
     },
     {
@@ -593,7 +735,7 @@ return null;
       scope: [IDS.fileOutPlacements],
       uncaught: false,
       x: 625,
-      y: 360,
+      y: 475,
       wires: [[IDS.fnFileWriteStatus]]
     },
     {
@@ -609,8 +751,8 @@ return null;
       initialize: '',
       finalize: '',
       libs: [],
-      x: 915,
-      y: 360,
+      x: 955,
+      y: 475,
       wires: []
     }
   ];

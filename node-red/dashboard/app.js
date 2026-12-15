@@ -1,18 +1,27 @@
 /**
  * @file app.js
  * @description Logik fuer die automatische Thermostat-Uebersicht inklusive
- * Anzeige, Inline-Bearbeitung und JSON-Export der Raumzuordnung (sensorPlacement).
+ * Raumzuordnung (sensorPlacement), JSON-Export sowie Einzel- & Sammelsteuerung
+ * (Soll-Temperatur, Frostschutz 6,0 °C, Kindersicherung) ueber POST /thermostate.
  */
 
 (function initThermostatDashboard() {
   'use strict';
+
+  const FROST_TEMP = 6.0;
 
   const state = {
     thermostats: [],
     placements: {},
     filter: 'all',
     search: '',
-    editingDeviceId: null
+    editingDeviceId: null,
+    selected: new Set(),
+    drawerTargetIds: [],
+    draftTemp: 20.0,
+    draftFrost: false,
+    draftChildLock: false,
+    tempBeforeFrost: 20.0
   };
 
   function escapeHtml(value) {
@@ -45,6 +54,50 @@
       hour: '2-digit',
       minute: '2-digit'
     });
+  }
+
+  function hexByte(n) {
+    return Math.max(0, Math.min(255, Math.round(n))).toString(16).toUpperCase().padStart(2, '0');
+  }
+
+  function supportsChildLock(item) {
+    const fam = String(item.deviceFamily || '').toLowerCase();
+    if (fam === 'dnt-lw-etrv') {
+      return false;
+    }
+    if (fam === 'mclimate-vicki' || fam === 'dnt-lw-etrv-c') {
+      return true;
+    }
+    const model = String(item.modell || '').toLowerCase();
+    return model.includes('vicki') || model.includes('etrv-c');
+  }
+
+  function isFrostActive(item) {
+    const soll = item.aktuell && typeof item.aktuell.sollTemperatur === 'number'
+      ? item.aktuell.sollTemperatur
+      : null;
+    return soll !== null && soll <= FROST_TEMP;
+  }
+
+  function buildDownlinkPreview(item, temp, childLock) {
+    const fam = String(item.deviceFamily || '').toLowerCase();
+    if (fam === 'mclimate-vicki' || String(item.modell || '').toLowerCase().includes('vicki')) {
+      let hex;
+      if (Number.isInteger(temp)) {
+        hex = `0E ${hexByte(temp)}`;
+      } else {
+        const t10 = Math.round(temp * 10);
+        hex = `51 ${hexByte((t10 >> 8) & 0xff)} ${hexByte(t10 & 0xff)}`;
+      }
+      hex += ` 07 ${childLock ? '01' : '00'}`;
+      return `fPort 1 · ${hex}`;
+    }
+
+    let hex = `0D 22 ${hexByte(Math.round(temp * 2))}`;
+    if (supportsChildLock(item)) {
+      hex += ` 39 ${childLock ? '03' : '01'} 3A`;
+    }
+    return `fPort 10 · ${hex}`;
   }
 
   function setBanner(message, type) {
@@ -85,9 +138,16 @@
     document.getElementById('stat-total').textContent = String(totalCount);
     document.getElementById('stat-changed').textContent = String(changedCount);
 
+    const bulkBar = document.getElementById('bulk-bar');
+    if (bulkBar) {
+      bulkBar.classList.toggle('is-visible', state.selected.size > 0);
+      document.getElementById('bulk-count').textContent =
+        state.selected.size === 1 ? '1 Thermostat ausgewählt' : `${state.selected.size} Thermostate ausgewählt`;
+    }
+
     if (totalCount === 0) {
       tbody.innerHTML =
-        '<tr><td colspan="8" class="empty-cell">Noch keine Thermostate empfangen. Sobald Uplinks eingehen, erscheinen alle Geräte hier automatisch.</td></tr>';
+        '<tr><td colspan="10" class="empty-cell">Noch keine Thermostate empfangen. Sobald Uplinks eingehen, erscheinen alle Geräte hier automatisch.</td></tr>';
       return;
     }
 
@@ -96,28 +156,20 @@
       const placement = getPlacement(item);
 
       if (state.filter === 'unassigned') {
-        if (placement) {
-          return false;
-        }
+        if (placement) return false;
       } else if (state.filter === 'changed') {
-        if (!item.aenderungen || !item.aenderungen.sollTemperaturGeaendert) {
-          return false;
-        }
+        if (!item.aenderungen || !item.aenderungen.sollTemperaturGeaendert) return false;
+      } else if (state.filter === 'frost') {
+        if (!isFrostActive(item)) return false;
       } else if (state.filter === 'vicki') {
-        if (!String(item.modell || '').toLowerCase().includes('vicki')) {
-          return false;
-        }
+        if (!String(item.modell || '').toLowerCase().includes('vicki')) return false;
       } else if (state.filter === 'dnt') {
-        if (!String(item.modell || '').toLowerCase().includes('etrv')) {
-          return false;
-        }
+        if (!String(item.modell || '').toLowerCase().includes('etrv')) return false;
       }
 
       if (query) {
         const haystack = `${placement} ${item.name || ''} ${item.deviceId || ''} ${item.modell || ''}`.toLowerCase();
-        if (!haystack.includes(query)) {
-          return false;
-        }
+        if (!haystack.includes(query)) return false;
       }
 
       return true;
@@ -125,7 +177,7 @@
 
     if (filtered.length === 0) {
       tbody.innerHTML =
-        '<tr><td colspan="8" class="empty-cell">Keine Thermostate entsprechen dem aktuellen Filter.</td></tr>';
+        '<tr><td colspan="10" class="empty-cell">Keine Thermostate entsprechen dem aktuellen Filter.</td></tr>';
       return;
     }
 
@@ -134,11 +186,23 @@
         const curr = item.aktuell || {};
         const prev = item.vorherig || null;
         const changes = item.aenderungen || null;
+        const pending = item.pendingCommand || null;
         const placement = getPlacement(item);
         const isEditing = state.editingDeviceId === item.deviceId;
+        const checked = state.selected.has(item.deviceId) ? 'checked' : '';
+
+        const extraTags = [];
+        if (isFrostActive(item)) {
+          extraTags.push('<span class="model-tag state-tag-frost">❄ Frostschutz</span>');
+        }
+        if (curr.kindersicherung === true) {
+          extraTags.push('<span class="model-tag state-tag-lock">🔒 Gesperrt</span>');
+        }
 
         let changeBadge = '<span class="badge badge-first">Erster Messwert</span>';
-        if (prev && changes) {
+        if (pending) {
+          changeBadge = `<span class="badge badge-pending">⏳ Gesendet: ${escapeHtml(formatTemp(pending.targetTemperature))}</span>`;
+        } else if (prev && changes) {
           if (changes.sollTemperaturGeaendert) {
             changeBadge = `<span class="badge badge-changed">Soll: ${escapeHtml(formatTemp(prev.sollTemperatur))} → ${escapeHtml(formatTemp(curr.sollTemperatur))}</span>`;
           } else {
@@ -177,11 +241,15 @@
 
         return `
           <tr>
+            <td class="cell-check">
+              <input type="checkbox" class="row-checkbox" data-select="${escapeHtml(item.deviceId)}" ${checked} aria-label="${escapeHtml(item.deviceId)} auswählen" />
+            </td>
             <td>
               ${deviceCellTop}
               <div class="device-sub">
                 <span>${escapeHtml(item.deviceId)}</span>
                 <span class="model-tag">${escapeHtml(item.modell || 'unbekannt')}</span>
+                ${extraTags.join('')}
               </div>
             </td>
             <td class="cell-prev cell-prev-start">
@@ -203,6 +271,9 @@
               <span class="time-val">${escapeHtml(formatTime(curr.zeitstempel))}</span>
             </td>
             <td>${changeBadge}</td>
+            <td class="cell-action">
+              <button type="button" class="btn-control" data-control-device="${escapeHtml(item.deviceId)}">⚙ Steuern</button>
+            </td>
           </tr>
         `;
       })
@@ -214,6 +285,129 @@
         input.focus();
         input.select();
       }
+    }
+  }
+
+  function updateDrawerUI() {
+    const targets = state.thermostats.filter((item) => state.drawerTargetIds.includes(item.deviceId));
+    if (targets.length === 0) {
+      return;
+    }
+    const isBulk = targets.length > 1;
+    const first = targets[0];
+
+    document.getElementById('drawer-kicker').textContent = isBulk
+      ? `Sammelsteuerung (${targets.length} Thermostate)`
+      : 'Einzelsteuerung';
+    document.getElementById('drawer-title').textContent = isBulk
+      ? `${targets.length} ausgewählte Thermostate`
+      : getPlacement(first) || first.deviceId;
+    document.getElementById('drawer-sub').textContent = isBulk
+      ? targets.map((t) => getPlacement(t) || t.deviceId).join(', ')
+      : `${first.deviceId} · ${first.modell || 'unbekannt'}`;
+
+    document.getElementById('drawer-readings').style.display = isBulk ? 'none' : 'grid';
+    if (!isBulk) {
+      document.getElementById('drawer-curr-ist').textContent = formatTemp(first.aktuell?.istTemperatur);
+      document.getElementById('drawer-curr-soll').textContent = formatTemp(first.aktuell?.sollTemperatur);
+    }
+
+    document.getElementById('drawer-temp-display').textContent = formatTemp(state.draftTemp);
+    document.getElementById('toggle-frost').checked = state.draftFrost;
+    document.getElementById('drawer-temp-note').textContent = state.draftFrost
+      ? `Frostschutz aktiv (${formatTemp(FROST_TEMP)})`
+      : 'Schrittweite 0,5 °C';
+
+    const anySupportsLock = targets.some((t) => supportsChildLock(t));
+    const lockInput = document.getElementById('toggle-childlock');
+    const lockCard = document.getElementById('childlock-card');
+    const lockDesc = document.getElementById('childlock-desc');
+
+    lockInput.disabled = !anySupportsLock;
+    lockInput.checked = anySupportsLock && state.draftChildLock;
+    lockCard.classList.toggle('is-disabled', !anySupportsLock);
+    if (!anySupportsLock) {
+      lockDesc.textContent = 'Nicht verfügbar: dnt LW-eTRV besitzt keine Bedienelemente am Gerät.';
+    } else if (isBulk && targets.some((t) => !supportsChildLock(t))) {
+      lockDesc.textContent = 'Wird nur an bedienbare Modelle (Vicki, dnt LW-eTRV-C) gesendet.';
+    } else {
+      lockDesc.textContent = 'Sperrt die manuelle Bedienung direkt am Thermostat.';
+    }
+
+    document.getElementById('drawer-downlink-preview').textContent = isBulk
+      ? `${targets.length} Downlinks (automatisch pro Hersteller: Vicki fPort 1 / dnt fPort 10)`
+      : buildDownlinkPreview(first, state.draftTemp, state.draftChildLock);
+  }
+
+  function openDrawer(deviceIds) {
+    state.drawerTargetIds = deviceIds;
+    const first = state.thermostats.find((t) => t.deviceId === deviceIds[0]);
+    const currentSoll =
+      first && typeof first.aktuell?.sollTemperatur === 'number' ? first.aktuell.sollTemperatur : 20.0;
+    const savedBeforeFrost =
+      first && typeof first.savedBeforeFrost === 'number' && first.savedBeforeFrost > FROST_TEMP
+        ? first.savedBeforeFrost
+        : currentSoll > FROST_TEMP
+          ? currentSoll
+          : 20.0;
+
+    state.draftTemp = Math.round(currentSoll * 2) / 2;
+    state.draftFrost = currentSoll <= FROST_TEMP;
+    state.draftChildLock = Boolean(first && first.aktuell?.kindersicherung === true);
+    state.tempBeforeFrost = savedBeforeFrost;
+
+    updateDrawerUI();
+    document.getElementById('drawer-backdrop').classList.add('is-open');
+    document.getElementById('control-drawer').classList.add('is-open');
+  }
+
+  function closeDrawer() {
+    document.getElementById('drawer-backdrop').classList.remove('is-open');
+    document.getElementById('control-drawer').classList.remove('is-open');
+    state.drawerTargetIds = [];
+  }
+
+  async function sendControlCommand() {
+    if (state.drawerTargetIds.length === 0) {
+      return;
+    }
+
+    const targets = state.thermostats.filter((t) => state.drawerTargetIds.includes(t.deviceId));
+    const anySupportsLock = targets.some((t) => supportsChildLock(t));
+
+    try {
+      const response = await fetch(window.location.pathname, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json'
+        },
+        body: JSON.stringify({
+          action: 'sendControl',
+          deviceIds: state.drawerTargetIds,
+          targetTemperature: state.draftTemp,
+          frostProtection: state.draftFrost,
+          childLock: anySupportsLock ? state.draftChildLock : null
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      const data = await response.json();
+      const count = data.queuedCount || state.drawerTargetIds.length;
+      state.selected.clear();
+      document.getElementById('select-all').checked = false;
+      closeDrawer();
+      setBanner(
+        `${count} Downlink-Befehl(e) an TTI übergeben (${formatTemp(state.draftTemp)}) – Übernahme erfolgt beim nächsten Uplink.`,
+        'ok'
+      );
+      await loadThermostats(true);
+    } catch (error) {
+      setBanner(`Steuerbefehl konnte nicht gesendet werden (${error.message}).`);
     }
   }
 
@@ -288,7 +482,7 @@
   }
 
   async function loadThermostats(forceRender) {
-    if (state.editingDeviceId && !forceRender) {
+    if ((state.editingDeviceId || state.drawerTargetIds.length > 0) && !forceRender) {
       return;
     }
 
@@ -311,7 +505,9 @@
         minute: '2-digit',
         second: '2-digit'
       });
-      setBanner('');
+      if (!forceRender) {
+        setBanner('');
+      }
       renderTable();
     } catch (error) {
       setBanner(`Daten konnten nicht geladen werden (${error.message}). Läuft der Node-RED Flow?`);
@@ -320,7 +516,10 @@
   }
 
   function bindEvents() {
-    document.getElementById('btn-refresh').addEventListener('click', () => loadThermostats(true));
+    document.getElementById('btn-refresh').addEventListener('click', () => {
+      setBanner('');
+      loadThermostats(true);
+    });
     document.getElementById('btn-export-placements').addEventListener('click', exportPlacementsJson);
 
     document.getElementById('search-input').addEventListener('input', (event) => {
@@ -336,8 +535,41 @@
       });
     });
 
+    document.getElementById('select-all').addEventListener('change', (event) => {
+      if (event.target.checked) {
+        state.thermostats.forEach((t) => state.selected.add(t.deviceId));
+      } else {
+        state.selected.clear();
+      }
+      renderTable();
+    });
+
+    document.getElementById('btn-bulk-control').addEventListener('click', () => {
+      openDrawer(Array.from(state.selected));
+    });
+
+    document.getElementById('btn-bulk-clear').addEventListener('click', () => {
+      state.selected.clear();
+      document.getElementById('select-all').checked = false;
+      renderTable();
+    });
+
     const tbody = document.getElementById('thermostat-tbody');
+    tbody.addEventListener('change', (event) => {
+      const id = event.target.dataset.select;
+      if (!id) return;
+      if (event.target.checked) state.selected.add(id);
+      else state.selected.delete(id);
+      renderTable();
+    });
+
     tbody.addEventListener('click', (event) => {
+      const controlBtn = event.target.closest('[data-control-device]');
+      if (controlBtn) {
+        openDrawer([controlBtn.dataset.controlDevice]);
+        return;
+      }
+
       const editBtn = event.target.closest('.btn-edit-room');
       if (editBtn) {
         state.editingDeviceId = editBtn.dataset.editDevice || null;
@@ -353,9 +585,7 @@
 
     tbody.addEventListener('submit', (event) => {
       const form = event.target.closest('.placement-edit-form');
-      if (!form) {
-        return;
-      }
+      if (!form) return;
       event.preventDefault();
       const deviceId = form.dataset.deviceId;
       const input = form.querySelector('.placement-input');
@@ -364,10 +594,58 @@
       }
     });
 
-    tbody.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && state.editingDeviceId) {
-        state.editingDeviceId = null;
-        renderTable();
+    document.getElementById('btn-temp-minus').addEventListener('click', () => {
+      state.draftTemp = Math.max(5.0, Math.round((state.draftTemp - 0.5) * 10) / 10);
+      state.draftFrost = state.draftTemp <= FROST_TEMP;
+      if (!state.draftFrost) state.tempBeforeFrost = state.draftTemp;
+      updateDrawerUI();
+    });
+
+    document.getElementById('btn-temp-plus').addEventListener('click', () => {
+      state.draftTemp = Math.min(30.0, Math.round((state.draftTemp + 0.5) * 10) / 10);
+      state.draftFrost = state.draftTemp <= FROST_TEMP;
+      if (!state.draftFrost) state.tempBeforeFrost = state.draftTemp;
+      updateDrawerUI();
+    });
+
+    document.querySelectorAll('.btn-preset').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.draftTemp = Number(btn.dataset.preset);
+        state.draftFrost = false;
+        state.tempBeforeFrost = state.draftTemp;
+        updateDrawerUI();
+      });
+    });
+
+    document.getElementById('toggle-frost').addEventListener('change', (event) => {
+      state.draftFrost = event.target.checked;
+      if (state.draftFrost) {
+        if (state.draftTemp > FROST_TEMP) state.tempBeforeFrost = state.draftTemp;
+        state.draftTemp = FROST_TEMP;
+      } else {
+        state.draftTemp = state.tempBeforeFrost > FROST_TEMP ? state.tempBeforeFrost : 20.0;
+      }
+      updateDrawerUI();
+    });
+
+    document.getElementById('toggle-childlock').addEventListener('change', (event) => {
+      state.draftChildLock = event.target.checked;
+      updateDrawerUI();
+    });
+
+    document.getElementById('btn-drawer-close').addEventListener('click', closeDrawer);
+    document.getElementById('btn-drawer-cancel').addEventListener('click', closeDrawer);
+    document.getElementById('drawer-backdrop').addEventListener('click', closeDrawer);
+    document.getElementById('btn-drawer-send').addEventListener('click', sendControlCommand);
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        if (state.drawerTargetIds.length > 0) {
+          closeDrawer();
+        } else if (state.editingDeviceId) {
+          state.editingDeviceId = null;
+          renderTable();
+        }
       }
     });
   }

@@ -1,10 +1,51 @@
-# LoRaWAN Downlink-Protokoll (TTI MQTT v3)
+# LoRaWAN Downlink-Protokoll & Funktionsweise der Steuerung
 
-Dieses Dokument beschreibt den exakten Byte-Aufbau der Downlink-Steuerbefehle für **MClimate Vicki**, **dnt LW-eTRV** und **dnt LW-eTRV-C** sowie deren Versand über **The Things Industries (TTI)**.
+Dieses Dokument erklärt den kompletten Ablauf einer Temperatur- oder Einstellungsänderung – vom Klick im Dashboard über Node-RED und TTI bis zur Übernahme am Thermostat – sowie den exakten Byte-Aufbau für **MClimate Vicki**, **dnt LW-eTRV** und **dnt LW-eTRV-C**.
+
+---
+
+## Wie funktioniert eine Änderung am Thermostat? (End-to-End-Ablauf)
+
+```text
+  [1] Hausmeister im Dashboard (/thermostate)
+      Stellt Soll-Temperatur / Frostschutz / Kindersicherung ein -> "Änderung senden"
+                 │  POST /thermostate (geschützt per Basic Auth)
+                 ▼
+  [2] Node-RED Tab "Thermostat-Übersicht" (node-red/dashboard/dashboard-flow.json)
+      Prüft Login, merkt sich den Befehl in global.pendingCommands (Badge: "⏳ Gesendet")
+      und übergibt den neutralen Steuerwunsch per Link-Node an den Downlink-Flow
+                 │  link out -> link in
+                 ▼
+  [3] Node-RED Tab "Downlink Steuerung" (node-red/downlink/downlink-flow.json)
+      Verzweigt nach Thermostat-Modell (Vicki -> fPort 1 | dnt -> fPort 10),
+      kodiert die Hex-Bytes als Base64 und publiziert per MQTT an TTI
+                 │  MQTT Publish: v3/<app>@<tenant>/devices/<id>/down/push
+                 ▼
+  [4] The Things Industries (TTI) Warteschlange
+      Puffert den Downlink, bis sich das Thermostat regulär meldet (LoRaWAN Class A)
+                 │  Empfangsfenster RX1/RX2 direkt nach dem nächsten Uplink
+                 ▼
+  [5] Thermostat (MClimate Vicki / dnt LW-eTRV / dnt LW-eTRV-C)
+      Empfängt den Downlink, übernimmt Soll-Temperatur / Kindersicherung und
+      meldet im nächsten Uplink (Tab "Uplink Empfang") den neuen Zustand zurück
+                 │  global.thermostats aktualisiert -> Vorher vs. Aktuell
+                 ▼
+  [6] Bestätigung im Dashboard (/thermostate)
+      Sobald der neue Sollwert im Uplink ankommt, wechselt das Badge automatisch
+      von "⏳ Gesendet" auf "Soll: alt → neu" (Übernommen)
+```
+
+### Wichtige Besonderheiten in der Praxis
+- **LoRaWAN Class A (keine Sofort-Reaktion im Sekundentakt):** Batteriebetriebene LoRaWAN-Thermostate hören aus Energiespargründen nicht dauerhaft zu. Sie öffnen nur für wenige Sekunden nach ihrem eigenen regulären Uplink (typischerweise alle 10–15 Minuten) ein Empfangsfenster. TTI legt den Befehl deshalb in die Warteschlange und liefert ihn automatisch beim nächsten Uplink aus.
+- **Übernahme-Nachweis:** Durch unsere Vorher/Aktuell-Speicherung in `global.thermostats` und `global.pendingCommands` sieht der Hausmeister jederzeit transparent, ob ein Befehl noch in der Warteschlange liegt (`⏳ Gesendet`) oder bereits vom Thermostat bestätigt wurde.
+- **Frostschutz (einheitlich für alle 3 Modelle):** Der geräteinterne Not-Frostschutz (< 4 °C) bleibt immer aktiv. Der Schalter *„Frostschutz (6,0 °C)“* im Dashboard senkt die Soll-Temperatur gezielt auf `6,0 °C` ab und merkt sich den vorherigen Sollwert, sodass beim Ausschalten wieder auf die ursprüngliche Raumtemperatur zurückgeschaltet wird.
+- **Kindersicherung je Modell:** Bei **MClimate Vicki** (`0x07`) und **dnt LW-eTRV-C** (`0x39`) werden Drehring bzw. Tasten gesperrt. Beim geschlossenen **dnt LW-eTRV** (ohne Display/Tasten) wird die Kindersicherung automatisch ausgeblendet bzw. abgelehnt, da keine Bedienelemente vorhanden sind.
+
+---
 
 ## TTI MQTT Downlink-Format
 
-Alle Befehle werden über den Node-RED-Tab **`2. Steuerung & Downlinks`** an das folgende Topic gesendet:
+Alle Befehle werden über den eigenständigen Node-RED-Tab **`Downlink Steuerung`** ([`node-red/downlink/downlink-flow.json`](../node-red/downlink/downlink-flow.json)) an das folgende Topic gesendet:
 
 ```text
 v3/<TTI_APP_ID>@<TTI_TENANT_ID>/devices/<deviceId>/down/<push|replace>
@@ -24,13 +65,6 @@ Beispiel-Payload:
   ]
 }
 ```
-
-### Besonderheit LoRaWAN Class A
-
-Sowohl MClimate Vicki als auch die dnt-Thermostate sind **LoRaWAN Class-A-Geräte**. Das bedeutet:
-- Sie halten aus Energiespargründen keinen dauerhaften Funkempfang aktiv.
-- Ein Downlink wird von TTI in der Warteschlange gepuffert und **erst unmittelbar nach dem nächsten Uplink** (typischerweise alle 10–15 Minuten) an das Thermostat übertragen.
-- In der Hausmeister-Oberfläche erscheint deshalb nach dem Absenden automatisch der Hinweis *„Änderung in Warteschlange – wird bei nächster Meldung übernommen“*, bis der nächste Uplink eingeht.
 
 ---
 
