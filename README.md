@@ -58,13 +58,13 @@ Projekt zur Integration, Standardisierung (Smart Data Models / NGSI-LD für Stel
   - [`stellio/customContext/SmartThermostat-context.jsonld`](stellio/customContext/SmartThermostat-context.jsonld)
   - [`stellio/customDataModels/Infrastructure/smartethermostate/SmartThermostat-fields.jsonld`](stellio/customDataModels/Infrastructure/smartethermostate/SmartThermostat-fields.jsonld)
   - [`stellio/customDataModels/Infrastructure/smartethermostate/SmartThermostat.json`](stellio/customDataModels/Infrastructure/smartethermostate/SmartThermostat.json)
-- [`node-red/`](node-red/) – Exportierbare Node-RED-Flows, persistente Konfiguration und lokaler Testserver
-  - [`node-red/flows.json`](node-red/flows.json) – Kompletter Node-RED Flow mit 4 Tabs (ohne Drittanbieter-Nodes)
+- [`node-red/`](node-red/) – Exportierbare Node-RED-Flows, Dashboard, persistente Konfiguration und lokaler Testserver
+  - [`node-red/flows.json`](node-red/flows.json) – Uplink-Empfangs-Flow (`Uplink Empfang`) inkl. Stellio-Anbindung, Vorher/Aktuell-Vergleich und Raumzuordnung (`sensorPlacement`)
+  - [`node-red/dashboard/`](node-red/dashboard/) – Eigenständiges Thermostat-Dashboard (`index.html`, `styles.css`, `app.js`) inkl. Basic Auth, Raum-Bearbeitung & JSON-Export sowie separater Node-RED Flow ([`dashboard-flow.json`](node-red/dashboard/dashboard-flow.json), [`build-dashboard-flow.js`](node-red/dashboard/build-dashboard-flow.js))
   - [`node-red/settings.example.js`](node-red/settings.example.js) – Aktiviert `localfilesystem` Context-Speicher
   - [`node-red/scripts/build-flows.js`](node-red/scripts/build-flows.js) – Deterministischer Generator für `node-red/flows.json`
   - [`node-red/scripts/dev-server.js`](node-red/scripts/dev-server.js) – Lokaler Node.js-Server zur direkten Vorschau unter `/thermostate`
 - [`config/sensor-placements.json`](config/sensor-placements.json) – Menschenlesbare Start-Zuordnung von TTI-Geräte-IDs zu Räumen (`sensorPlacement`, erstellt aus `Projektbeschreibung/Sensorid_Raum_zuordnung.ods`)
-- [`dashboard/`](dashboard/) – Eigenständiger Dashboard-Prototyp (`index.html`, `styles.css`, `app.js`) inkl. Raum-Bearbeitung & JSON-Export sowie separater Node-RED Flow (`dashboard-flow.json`, `build-dashboard-flow.js`)
 - [`docs/`](docs/) – Weiterführende Dokumentation:
   - [`docs/smart-data-model-mapping.md`](docs/smart-data-model-mapping.md)
   - [`docs/downlink-protokoll.md`](docs/downlink-protokoll.md)
@@ -96,15 +96,19 @@ npm run dev
 1. `.env.example` nach `.env` kopieren und die Zugangsdaten eintragen:
    - `TTI_MQTT_HOST`, `TTI_MQTT_PORT`, `TTI_TENANT_ID`, `TTI_APP_ID`, `TTI_API_KEY`, `TTI_DOWNLINK_MODE`
    - `STELLIO_ENABLED`, `STELLIO_BASE_URL`, `STELLIO_CONTEXT_DOMAIN`, `STELLIO_BEARER_TOKEN`
+   - `DASHBOARD_AUTH_USER`, `DASHBOARD_AUTH_PASS` (alternativ direkt in den Tab-Umgebungsvariablen von `Thermostat-Übersicht`)
    - `APP_TIMEZONE=Europe/Berlin`, `DEFAULT_SETBACK_TEMPERATURE=16`
 2. Mit Docker Compose starten:
    ```bash
    docker compose up -d
    ```
-   Oder [`node-red/flows.json`](node-red/flows.json) direkt in eine bestehende Node-RED-Instanz importieren und im MQTT-Broker-Knoten Benutzername (`<TTI_APP_ID>@<TTI_TENANT_ID>`) sowie Passwort (`TTI_API_KEY`) hinterlegen.
-3. Nach Änderungen an `src/` den Flow neu generieren:
+   Oder die beiden getrennten Flows direkt in eine bestehende Node-RED-Instanz importieren:
+   - [`node-red/flows.json`](node-red/flows.json) (Tab **Uplink Empfang** inkl. Stellio & Raumzuordnung)
+   - [`node-red/dashboard/dashboard-flow.json`](node-red/dashboard/dashboard-flow.json) (Tab **Thermostat-Übersicht** unter `/thermostate`)
+3. Nach Änderungen an `src/`, `config/sensor-placements.json` oder `node-red/dashboard/` die Flows neu generieren:
    ```bash
    npm run build:flows
+   npm run build:dashboard
    ```
 
 ---

@@ -6,7 +6,7 @@ Die Node-RED-Option `adminAuth` schützt ausschließlich den **Node-RED-Editor**
 
 ## 1. Aktueller Stand (Umgesetzt): Absicherung pro Endpunkt direkt im Flow
 
-Für den aktuellen Projektstand (kleiner Nutzerkreis, schnelle eigenständige Verwaltung) wird der Zugriff direkt im Node-RED-Flow [`dashboard/dashboard-flow.json`](../dashboard/dashboard-flow.json) per **HTTP Basic Auth über HTTPS** abgesichert.
+Für den aktuellen Projektstand (kleiner Nutzerkreis, schnelle eigenständige Verwaltung) wird der Zugriff direkt im Node-RED-Flow [`node-red/dashboard/dashboard-flow.json`](../node-red/dashboard/dashboard-flow.json) per **HTTP Basic Auth über HTTPS** abgesichert.
 
 ### Technische Umsetzung
 - **Einziger geschützter Endpunkt-Pfad:** Das Dashboard nutzt ausschließlich `/thermostate` (`GET` für HTML & `?format=json`, `POST` zum Speichern geänderter Raumzuordnungen `sensorPlacement`). Beide Methoden laufen über denselben `Basic Auth prüfen`-Node; es existieren keine ungeschützten Neben-Endpunkte.
@@ -52,7 +52,7 @@ Für den langfristigen Produktivbetrieb – insbesondere sobald **Steuerungsfunk
 - **Plattformweites Rate-Limiting & Audit-Logging** direkt im Gateway.
 
 ### Umstellung (geringer Aufwand)
-Da [`dashboard/app.js`](../dashboard/app.js) Daten bereits relativ über `${window.location.pathname}?format=json` mit `credentials: 'same-origin'` abruft, sind bei einer späteren Umstellung auf APISIX nur drei kleine Schritte nötig:
+Da [`node-red/dashboard/app.js`](../node-red/dashboard/app.js) Daten bereits relativ über `${window.location.pathname}?format=json` mit `credentials: 'same-origin'` abruft, sind bei einer späteren Umstellung auf APISIX nur drei kleine Schritte nötig:
 1. Pfad im `http in`-Node von `/thermostate` auf `/api/thermostate` ändern.
 2. Den Flow-internen `Basic Auth prüfen`-Node entfernen (oder als zweite Schutzschicht optional beibehalten).
 3. Authentifizierte APISIX-Route beim Plattform-Support aktivieren lassen.

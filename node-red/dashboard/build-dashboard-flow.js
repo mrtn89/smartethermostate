@@ -1,6 +1,6 @@
 /**
  * @file build-dashboard-flow.js
- * @description Erzeugt einen eigenstaendigen Node-RED Flow (dashboard/dashboard-flow.json)
+ * @description Erzeugt einen eigenstaendigen Node-RED Flow (node-red/dashboard/dashboard-flow.json)
  * fuer den Tab "Thermostat-Uebersicht" inklusive Basic-Auth-Absicherung pro Endpunkt
  * und persistenter Raumzuordnung (sensorPlacement -> sensor-placements.json).
  *
@@ -17,7 +17,7 @@ const fs = require('fs');
 const path = require('path');
 
 const DASHBOARD_DIR = __dirname;
-const ROOT_DIR = path.resolve(DASHBOARD_DIR, '..');
+const ROOT_DIR = path.resolve(DASHBOARD_DIR, '../..');
 const DEFAULT_PLACEMENTS_FILE = path.join(ROOT_DIR, 'config', 'sensor-placements.json');
 const OUTPUT_FILE = path.join(DASHBOARD_DIR, 'dashboard-flow.json');
 
