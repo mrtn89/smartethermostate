@@ -212,6 +212,9 @@ function buildNgsiLdEntity(reading, options = {}) {
   addProp('controlledProperty', reading.controlledProperty, false);
   addProp('supportedProtocol', reading.supportedProtocol, false);
   addProp('controlledAsset', reading.controlledAsset, false);
+  if (typeof reading.sensorPlacement === 'string' && reading.sensorPlacement.trim() !== '') {
+    addProp('sensorPlacement', reading.sensorPlacement.trim(), false);
+  }
 
   if (reading.location && reading.location.type === 'Point' && Array.isArray(reading.location.coordinates)) {
     entity.location = {

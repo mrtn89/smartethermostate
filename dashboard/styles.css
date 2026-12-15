@@ -376,3 +376,102 @@ body {
     padding-right: 14px;
   }
 }
+
+/* Raumzuordnung (sensorPlacement) & Inline-Bearbeitung */
+.btn-secondary {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.85rem;
+  padding: 9px 13px;
+  cursor: pointer;
+}
+
+.btn-secondary:hover {
+  background: #f1f5f9;
+}
+
+.device-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.placement-missing {
+  font-weight: 500;
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+.btn-edit-room {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #f8fafc;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-edit-room:hover {
+  background: #e2e8f0;
+  color: var(--text);
+}
+
+.placement-edit-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.placement-input {
+  flex: 1 1 170px;
+  min-width: 140px;
+  padding: 5px 8px;
+  border: 1px solid var(--primary);
+  border-radius: 6px;
+  font-size: 0.86rem;
+  font-family: inherit;
+}
+
+.btn-save-room,
+.btn-cancel-room {
+  border-radius: 6px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 5px 9px;
+  cursor: pointer;
+}
+
+.btn-save-room {
+  border: none;
+  background: var(--primary);
+  color: #fff;
+}
+
+.btn-save-room:hover {
+  background: var(--primary-hover);
+}
+
+.btn-cancel-room {
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text-muted);
+}
+
+.btn-cancel-room:hover {
+  background: #f1f5f9;
+}
+
+.status-banner-ok {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}

@@ -89,6 +89,10 @@
           },
           "description": "Property. Rooms, buildings, or assets controlled by the thermostat."
         },
+        "sensorPlacement": {
+          "type": "string",
+          "description": "Property. Human-readable room or installation placement where the thermostat is mounted (Smart Data Models: sensorPlacement)."
+        },
         "temperature": {
           "type": "number",
           "minimum": -40,

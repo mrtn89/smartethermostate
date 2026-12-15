@@ -19,6 +19,7 @@
     "controlledProperty": "List of physical properties sensed or controlled by the thermostat, e.g. [\"temperature\", \"humidity\"] (Smart Data Models standard: Device).",
     "supportedProtocol": "Communication protocol(s) supported by the device, e.g. [\"lora\"] (Smart Data Models standard: Device).",
     "controlledAsset": "List of rooms, buildings, or assets controlled by this thermostat (Smart Data Models standard: Device).",
+    "sensorPlacement": "Human-readable room or installation placement where the thermostat is mounted (Smart Data Models standard: sensorPlacement).",
     "location": "GeoJSON Point geometry describing the physical location of the thermostat (Smart Data Models standard: Location-Commons).",
     "temperature": "Current room temperature measured by the thermostat in degrees Celsius (UN/CEFACT unitCode CEL; Smart Data Models standard: IndoorEnvironmentObserved / WeatherObserved).",
     "targetTemperature": "Configured target setpoint room temperature in degrees Celsius (UN/CEFACT unitCode CEL; lowerCamelCase extension).",

@@ -31,6 +31,7 @@
           <span class="stat-label">Stand</span>
           <strong class="stat-value" id="stat-updated">–</strong>
         </div>
+        <button type="button" class="btn-secondary" id="btn-export-placements" title="Aktuelle Raumzuordnungen als sensor-placements.json herunterladen">Zuordnungen (JSON)</button>
         <button type="button" class="btn-refresh" id="btn-refresh">Aktualisieren</button>
       </div>
     </div>
@@ -44,12 +45,13 @@
           type="search"
           id="search-input"
           class="search-input"
-          placeholder="Nach Raum, Geräte-ID oder Modell suchen (z. B. gs-hohen, Vicki, dnt)..."
+          placeholder="Nach Raum, Geräte-ID oder Modell suchen (z. B. Klasse 5, gs-dahl, Vicki, dnt)..."
         />
       </div>
 
       <div class="filter-group" role="group" aria-label="Schnellfilter">
         <button type="button" class="filter-btn is-active" data-filter="all">Alle</button>
+        <button type="button" class="filter-btn" data-filter="unassigned">Ohne Raum</button>
         <button type="button" class="filter-btn" data-filter="changed">Nur Soll geändert</button>
         <button type="button" class="filter-btn" data-filter="vicki">MClimate Vicki</button>
         <button type="button" class="filter-btn" data-filter="dnt">dnt LW-eTRV / -C</button>
@@ -63,7 +65,7 @@
         <table class="thermostat-table">
           <thead>
             <tr class="group-header-row">
-              <th rowspan="2" class="col-device">Thermostat / Gerät</th>
+              <th rowspan="2" class="col-device">Raum / Thermostat</th>
               <th colspan="3" class="group-previous">Vorherige Werte (vorletzter Uplink)</th>
               <th colspan="3" class="group-current">Aktuelle Werte (letzter Uplink)</th>
               <th rowspan="2" class="col-change">Vergleich / Übernahme</th>

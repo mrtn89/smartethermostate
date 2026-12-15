@@ -9,7 +9,7 @@ Die Node-RED-Option `adminAuth` schützt ausschließlich den **Node-RED-Editor**
 Für den aktuellen Projektstand (kleiner Nutzerkreis, schnelle eigenständige Verwaltung) wird der Zugriff direkt im Node-RED-Flow [`dashboard/dashboard-flow.json`](../dashboard/dashboard-flow.json) per **HTTP Basic Auth über HTTPS** abgesichert.
 
 ### Technische Umsetzung
-- **Einziger Einstiegspunkt:** Das Dashboard nutzt ausschließlich `GET /thermostate` (HTML-Auslieferung sowie JSON-Datenabruf über `?format=json`). Es existieren keine separaten ungeschützten Daten-Endpunkte.
+- **Einziger geschützter Endpunkt-Pfad:** Das Dashboard nutzt ausschließlich `/thermostate` (`GET` für HTML & `?format=json`, `POST` zum Speichern geänderter Raumzuordnungen `sensorPlacement`). Beide Methoden laufen über denselben `Basic Auth prüfen`-Node; es existieren keine ungeschützten Neben-Endpunkte.
 - **Vorgeschaltete Prüfung (`Basic Auth prüfen`):** Direkt hinter `GET /thermostate` prüft ein Function-Node den `Authorization`-Header:
   - Gültige Zugangsdaten → Weiterleitung an die HTML-/JSON-Auslieferung.
   - Fehlende oder ungültige Zugangsdaten → `HTTP 401 Unauthorized` mit `WWW-Authenticate: Basic realm="Smarte Thermostate"` (Browser öffnet Login-Dialog).

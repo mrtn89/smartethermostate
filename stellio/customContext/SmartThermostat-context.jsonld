@@ -17,6 +17,7 @@
     "controlledProperty": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/smartethermostate/SmartThermostat-fields.jsonld#/definitions/controlledProperty",
     "supportedProtocol": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/smartethermostate/SmartThermostat-fields.jsonld#/definitions/supportedProtocol",
     "controlledAsset": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/smartethermostate/SmartThermostat-fields.jsonld#/definitions/controlledAsset",
+    "sensorPlacement": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/smartethermostate/SmartThermostat-fields.jsonld#/definitions/sensorPlacement",
     "location": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/smartethermostate/SmartThermostat-fields.jsonld#/definitions/location",
     "temperature": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/smartethermostate/SmartThermostat-fields.jsonld#/definitions/temperature",
     "targetTemperature": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/smartethermostate/SmartThermostat-fields.jsonld#/definitions/targetTemperature",

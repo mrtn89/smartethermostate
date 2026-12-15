@@ -12,6 +12,7 @@ const path = require('path');
 const ROOT_DIR = path.resolve(__dirname, '../..');
 const SRC_DIR = path.join(ROOT_DIR, 'src');
 const EXAMPLES_DIR = path.join(ROOT_DIR, 'Projektbeschreibung', 'Beispiele');
+const DEFAULT_PLACEMENTS_FILE = path.join(ROOT_DIR, 'config', 'sensor-placements.json');
 const OUTPUT_FILE = path.join(ROOT_DIR, 'node-red', 'flows.json');
 
 /**
@@ -36,12 +37,17 @@ function loadJsonExample(filename) {
   return JSON.parse(fs.readFileSync(fullPath, 'utf8'));
 }
 
+function loadDefaultSensorPlacements() {
+  return JSON.parse(fs.readFileSync(DEFAULT_PLACEMENTS_FILE, 'utf8'));
+}
+
 function buildFlows() {
   const { buildDemoDataset } = require(path.join(SRC_DIR, 'demo', 'demoFixtures.js'));
   const demo = buildDemoDataset(new Date('2026-12-10T12:00:00.000Z'));
 
   const vickiPayload2 = loadJsonExample('vicki_payload_2.json');
   const vickiPayload3 = loadJsonExample('vicki_payload_3.json');
+  const defaultSensorPlacements = loadDefaultSensorPlacements();
 
   const constantsCode = loadCleanModuleCode('config/constants.js');
   const errorRecordCode = loadCleanModuleCode('uplink/errorRecord.js');
@@ -92,7 +98,15 @@ function buildFlows() {
     injectGetTemps: 'n-inject-get-temps',
     injectResetTemps: 'n-inject-reset-temps',
     fnGetResetTemps: 'fn-get-reset-temps',
-    debugTemps: 'n-debug-temps'
+    debugTemps: 'n-debug-temps',
+
+    // Raumzuordnung (sensorPlacement) beim Start laden / Datei anlegen
+    grpPlacements: 'grp-sensor-placements',
+    injectInitPlacements: 'n-inject-init-placements',
+    fileInPlacements: 'n-file-in-placements',
+    catchPlacements: 'n-catch-placements',
+    fnInitPlacements: 'fn-init-placements',
+    fileOutPlacements: 'n-file-out-placements'
   };
 
   // ============================================================================
@@ -259,6 +273,20 @@ if (!validation.valid) {
   return [null, msg];
 }
 
+const DEFAULT_SENSOR_PLACEMENTS = ${JSON.stringify(defaultSensorPlacements)};
+const sensorPlacements = global.get('sensorPlacements') || DEFAULT_SENSOR_PLACEMENTS;
+const rawPlacement = sensorPlacements[validation.reading.deviceId];
+const sensorPlacement =
+  typeof rawPlacement === 'string' && rawPlacement.trim() !== '' && rawPlacement.trim() !== '-'
+    ? rawPlacement.trim()
+    : null;
+
+if (sensorPlacement) {
+  validation.reading.sensorPlacement = sensorPlacement;
+} else {
+  delete validation.reading.sensorPlacement;
+}
+
 const contextDomain = env.get('STELLIO_CONTEXT_DOMAIN') || '{{ DOMAIN }}';
 const ngsiLdEntity = buildNgsiLdEntity(validation.reading, { contextDomain });
 
@@ -285,6 +313,7 @@ const previousReading = prev.dateObserved
 thermostats[validation.reading.deviceId] = {
   ...prev,
   ...validation.reading,
+  sensorPlacement,
   name: meta.name || prev.name || validation.reading.name || validation.reading.deviceId,
   building: meta.building || prev.building || '',
   description: meta.description || prev.description || validation.reading.description || '',
@@ -395,8 +424,12 @@ const list = Object.values(thermostatsMap)
         }
       : null;
 
+    const placements = global.get('sensorPlacements') || {};
+    const placement = placements[item.deviceId] || item.sensorPlacement || null;
+
     return {
       deviceId: item.deviceId,
+      sensorPlacement: placement,
       name: item.name || item.deviceId,
       modell: item.modelName || item.deviceFamily || 'unbekannt',
       einheit: '°C',
@@ -416,6 +449,71 @@ node.status({
 });
 
 return msg;
+`.trim();
+
+  const fnInitPlacementsCode = `
+// -----------------------------------------------------------------------------
+// Raumzuordnung (sensorPlacement) beim Start aus sensor-placements.json laden.
+// Falls die Datei noch nicht existiert, wird sie einmalig aus der Start-Vorlage
+// (config/sensor-placements.json) im Node-RED-Datenverzeichnis angelegt.
+//
+// Ausgang 1 -> (nicht genutzt, Status wird direkt gesetzt)
+// Ausgang 2 -> Datei sensor-placements.json erstmalig anlegen (an file-Node)
+// -----------------------------------------------------------------------------
+const DEFAULT_PLACEMENTS = ${JSON.stringify(defaultSensorPlacements, null, 2)};
+
+// Fehler beim Schreiben abfangen (z. B. schreibgeschuetztes Dateisystem) -> RAM-Fallback
+if (msg.error && msg.error.source && msg.error.source.id === '${IDS.fileOutPlacements}') {
+  if (!global.get('sensorPlacements')) {
+    global.set('sensorPlacements', { ...DEFAULT_PLACEMENTS });
+  }
+  const count = Object.keys(global.get('sensorPlacements') || {}).length;
+  node.status({
+    fill: 'yellow',
+    shape: 'ring',
+    text: count + ' Raeume (nur RAM, Datei schreibgeschuetzt)'
+  });
+  return [null, null];
+}
+
+// Datei existiert noch nicht (erster Start) -> Start-Vorlage laden & Datei anlegen
+if (msg.error && msg.error.source && msg.error.source.id === '${IDS.fileInPlacements}') {
+  const initial = { ...DEFAULT_PLACEMENTS };
+  global.set('sensorPlacements', initial);
+  const count = Object.keys(initial).length;
+  node.status({
+    fill: 'blue',
+    shape: 'dot',
+    text: count + ' Raeume initialisiert (Datei wird angelegt)'
+  });
+  return [null, { payload: JSON.stringify(initial, null, 2) + '\\n' }];
+}
+
+// Datei erfolgreich gelesen -> JSON parsen und in global.sensorPlacements ablegen
+try {
+  const parsed = typeof msg.payload === 'string' ? JSON.parse(msg.payload) : msg.payload;
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    global.set('sensorPlacements', parsed);
+    const count = Object.keys(parsed).length;
+    node.status({
+      fill: 'green',
+      shape: 'dot',
+      text: count + ' Raeume aus Datei geladen'
+    });
+    return [null, null];
+  }
+} catch (err) {
+  // Ungueltiges JSON -> mit Start-Vorlage wiederherstellen
+}
+
+const fallback = { ...DEFAULT_PLACEMENTS };
+global.set('sensorPlacements', fallback);
+node.status({
+  fill: 'yellow',
+  shape: 'dot',
+  text: Object.keys(fallback).length + ' Raeume aus Start-Vorlage geladen'
+});
+return [null, { payload: JSON.stringify(fallback, null, 2) + '\\n' }];
 `.trim();
 
   // ============================================================================
@@ -861,7 +959,7 @@ return msg;
       g: IDS.grpErrors,
       name: 'Unerwartete Fehler',
       scope: null,
-      uncaught: false,
+      uncaught: true,
       x: 1030,
       y: 380,
       wires: [[IDS.fnStoreError]]
@@ -999,6 +1097,113 @@ return msg;
       statusType: 'jsonata',
       x: 750,
       y: 440,
+      wires: []
+    },
+
+    // Gruppe: Raumzuordnung (sensorPlacement) beim Start laden / Datei anlegen
+    {
+      id: IDS.grpPlacements,
+      type: 'group',
+      z: IDS.tabUplink,
+      name: 'Raumzuordnung (sensorPlacement) – sensor-placements.json laden / anlegen',
+      style: {
+        fill: '#e3f2fd',
+        label: true,
+        color: '#000000'
+      },
+      nodes: [
+        IDS.injectInitPlacements,
+        IDS.fileInPlacements,
+        IDS.catchPlacements,
+        IDS.fnInitPlacements,
+        IDS.fileOutPlacements
+      ],
+      x: 914,
+      y: 449,
+      w: 972,
+      h: 132
+    },
+    {
+      id: IDS.injectInitPlacements,
+      type: 'inject',
+      z: IDS.tabUplink,
+      g: IDS.grpPlacements,
+      name: 'Beim Start laden',
+      props: [{ p: 'payload' }],
+      repeat: '',
+      crontab: '',
+      once: true,
+      onceDelay: 0.2,
+      topic: 'init-placements',
+      payload: '',
+      payloadType: 'date',
+      x: 1040,
+      y: 495,
+      wires: [[IDS.fileInPlacements]]
+    },
+    {
+      id: IDS.fileInPlacements,
+      type: 'file in',
+      z: IDS.tabUplink,
+      g: IDS.grpPlacements,
+      name: 'sensor-placements.json lesen',
+      filename: 'sensor-placements.json',
+      filenameType: 'str',
+      format: 'utf8',
+      chunk: false,
+      sendError: false,
+      encoding: 'utf8',
+      allProps: false,
+      x: 1275,
+      y: 495,
+      wires: [[IDS.fnInitPlacements]]
+    },
+    {
+      id: IDS.catchPlacements,
+      type: 'catch',
+      z: IDS.tabUplink,
+      g: IDS.grpPlacements,
+      name: 'Datei fehlt / Fehler',
+      scope: [IDS.fileInPlacements, IDS.fileOutPlacements],
+      uncaught: false,
+      x: 1265,
+      y: 545,
+      wires: [[IDS.fnInitPlacements]]
+    },
+    {
+      id: IDS.fnInitPlacements,
+      type: 'function',
+      z: IDS.tabUplink,
+      g: IDS.grpPlacements,
+      name: 'Raumzuordnung initialisieren',
+      func: fnInitPlacementsCode,
+      outputs: 2,
+      timeout: 0,
+      noerr: 0,
+      initialize: '',
+      finalize: '',
+      libs: [],
+      x: 1530,
+      y: 495,
+      wires: [
+        [],
+        [IDS.fileOutPlacements]
+      ]
+    },
+    {
+      id: IDS.fileOutPlacements,
+      type: 'file',
+      z: IDS.tabUplink,
+      g: IDS.grpPlacements,
+      name: 'sensor-placements.json anlegen',
+      filename: 'sensor-placements.json',
+      filenameType: 'str',
+      appendNewline: false,
+      createDir: true,
+      overwriteFile: 'true',
+      encoding: 'utf8',
+      x: 1785,
+      y: 525,
       wires: []
     }
   ];
