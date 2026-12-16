@@ -40,6 +40,11 @@
           "pattern": "^[0-9A-Fa-f]{16}$",
           "description": "Property. 64-bit IEEE DevEUI of the LoRaWAN thermostat."
         },
+        "serialNumber": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Property. Manufacturer serial number printed on the thermostat (Smart Data Models: Device/serialNumber)."
+        },
         "applicationId": {
           "type": "string",
           "minLength": 1,

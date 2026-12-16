@@ -203,6 +203,9 @@ function buildNgsiLdEntity(reading, options = {}) {
   addProp('description', reading.description, false);
   addProp('deviceId', reading.deviceId, false);
   addProp('deviceEui', reading.deviceEui, false);
+  if (typeof reading.serialNumber === 'string' && reading.serialNumber.trim() !== '') {
+    addProp('serialNumber', reading.serialNumber.trim(), false);
+  }
   addProp('applicationId', reading.applicationId, false);
   addProp('brandName', reading.brandName, false);
   addProp('modelName', reading.modelName, false);

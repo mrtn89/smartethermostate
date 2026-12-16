@@ -65,7 +65,7 @@ Projekt zur Integration, Standardisierung (Smart Data Models / NGSI-LD für Stel
   - [`node-red/settings.example.js`](node-red/settings.example.js) – Aktiviert `localfilesystem` Context-Speicher
   - [`node-red/scripts/build-flows.js`](node-red/scripts/build-flows.js) – Deterministischer Generator für `node-red/flows.json`
   - [`node-red/scripts/dev-server.js`](node-red/scripts/dev-server.js) – Lokaler Node.js-Server zur direkten Vorschau unter `/thermostate`
-- [`config/sensor-placements.json`](config/sensor-placements.json) – Menschenlesbare Start-Zuordnung von TTI-Geräte-IDs zu Räumen (`sensorPlacement`, erstellt aus `Projektbeschreibung/Sensorid_Raum_zuordnung.ods`)
+- [`config/sensor-placements.json`](config/sensor-placements.json) – Menschenlesbare Start-Zuordnung von TTI-Geräte-IDs zu Räumen (`sensorPlacement`) und Seriennummern (`serialNumber`, erstellt aus `Projektbeschreibung/Sensorid_Raum_zuordnung.ods`)
 - [`docs/`](docs/) – Weiterführende Dokumentation:
   - [`docs/smart-data-model-mapping.md`](docs/smart-data-model-mapping.md)
   - [`docs/downlink-protokoll.md`](docs/downlink-protokoll.md) – End-to-End-Funktionsweise der Steuerung & verifizierte Downlink-Befehle

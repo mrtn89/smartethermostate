@@ -10,6 +10,7 @@
     "description": "Optional free-text description of the thermostat or installation room (Smart Data Models standard: GSMA-Commons).",
     "deviceId": "TTN/TTI end device identifier of the LoRaWAN thermostat (Olpe convention: SmokeDetector).",
     "deviceEui": "64-bit IEEE EUI (DevEUI) of the LoRaWAN thermostat as uppercase hex string (Olpe convention: SmokeDetector).",
+    "serialNumber": "Manufacturer serial number printed on the physical thermostat device (Smart Data Models standard: Device).",
     "applicationId": "TTN/TTI application identifier the thermostat belongs to (Olpe convention: SmokeDetector).",
     "brandName": "Manufacturer brand name of the thermostat, e.g. MClimate or dnt (Smart Data Models standard: DeviceModel).",
     "modelName": "Manufacturer model name of the thermostat, e.g. Vicki, LW-eTRV, or LW-eTRV-C (Smart Data Models standard: DeviceModel).",

@@ -892,3 +892,34 @@ body {
   gap: 10px;
 }
 
+
+/* Seriennummer (serialNumber) unter der Sensor-ID */
+.serial-row {
+  margin-top: 3px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.serial-label {
+  font-weight: 600;
+  color: #64748B;
+}
+
+.serial-val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.76rem;
+  color: var(--text-main);
+  background: #F1F5F9;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid #E2E8F0;
+  letter-spacing: 0.02em;
+}
+
+.placement-input-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+}

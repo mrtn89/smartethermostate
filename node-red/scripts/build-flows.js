@@ -275,16 +275,36 @@ if (!validation.valid) {
 
 const DEFAULT_SENSOR_PLACEMENTS = ${JSON.stringify(defaultSensorPlacements)};
 const sensorPlacements = global.get('sensorPlacements') || DEFAULT_SENSOR_PLACEMENTS;
-const rawPlacement = sensorPlacements[validation.reading.deviceId];
-const sensorPlacement =
-  typeof rawPlacement === 'string' && rawPlacement.trim() !== '' && rawPlacement.trim() !== '-'
-    ? rawPlacement.trim()
-    : null;
+const rawEntry = sensorPlacements[validation.reading.deviceId];
+const defaultEntry = DEFAULT_SENSOR_PLACEMENTS[validation.reading.deviceId];
+
+function extractField(entry, key, legacyStringFallback) {
+  if (typeof entry === 'string') {
+    return legacyStringFallback ? entry.trim() : '';
+  }
+  if (entry && typeof entry === 'object' && typeof entry[key] === 'string') {
+    return entry[key].trim();
+  }
+  return '';
+}
+
+const rawPlacement = extractField(rawEntry, 'sensorPlacement', true);
+const sensorPlacement = rawPlacement && rawPlacement !== '-' ? rawPlacement : null;
+const rawSerial =
+  extractField(rawEntry, 'serialNumber', false) ||
+  extractField(defaultEntry, 'serialNumber', false);
+const serialNumber = rawSerial && rawSerial !== '-' ? rawSerial : null;
 
 if (sensorPlacement) {
   validation.reading.sensorPlacement = sensorPlacement;
 } else {
   delete validation.reading.sensorPlacement;
+}
+
+if (serialNumber) {
+  validation.reading.serialNumber = serialNumber;
+} else {
+  delete validation.reading.serialNumber;
 }
 
 const contextDomain = env.get('STELLIO_CONTEXT_DOMAIN') || '{{ DOMAIN }}';
@@ -314,6 +334,7 @@ thermostats[validation.reading.deviceId] = {
   ...prev,
   ...validation.reading,
   sensorPlacement,
+  serialNumber,
   name: meta.name || prev.name || validation.reading.name || validation.reading.deviceId,
   building: meta.building || prev.building || '',
   description: meta.description || prev.description || validation.reading.description || '',
@@ -425,11 +446,18 @@ const list = Object.values(thermostatsMap)
       : null;
 
     const placements = global.get('sensorPlacements') || {};
-    const placement = placements[item.deviceId] || item.sensorPlacement || null;
+    const entry = placements[item.deviceId];
+    const placement =
+      typeof entry === 'string'
+        ? entry
+        : (entry && typeof entry === 'object' ? entry.sensorPlacement : null) || item.sensorPlacement || null;
+    const serialNumber =
+      (entry && typeof entry === 'object' ? entry.serialNumber : null) || item.serialNumber || null;
 
     return {
       deviceId: item.deviceId,
       sensorPlacement: placement,
+      serialNumber,
       name: item.name || item.deviceId,
       modell: item.modelName || item.deviceFamily || 'unbekannt',
       einheit: '°C',
@@ -453,14 +481,66 @@ return msg;
 
   const fnInitPlacementsCode = `
 // -----------------------------------------------------------------------------
-// Raumzuordnung (sensorPlacement) beim Start aus sensor-placements.json laden.
-// Falls die Datei noch nicht existiert, wird sie einmalig aus der Start-Vorlage
-// (config/sensor-placements.json) im Node-RED-Datenverzeichnis angelegt.
+// Raum- & Seriennummern-Zuordnung (sensorPlacement & serialNumber) beim Start
+// aus sensor-placements.json laden. Bestehende Dateien im alten String-Format
+// werden rueckwaertskompatibel um fehlende Seriennummern ergaenzt, ohne manuell
+// gepflegte Raeume zu ueberschreiben.
 //
 // Ausgang 1 -> (nicht genutzt, Status wird direkt gesetzt)
-// Ausgang 2 -> Datei sensor-placements.json erstmalig anlegen (an file-Node)
+// Ausgang 2 -> Datei sensor-placements.json anlegen / aktualisieren (an file-Node)
 // -----------------------------------------------------------------------------
 const DEFAULT_PLACEMENTS = ${JSON.stringify(defaultSensorPlacements, null, 2)};
+
+function normalizeAndMerge(rawMap) {
+  const merged = {};
+  let changed = false;
+
+  // 1. Vorhandene Eintraege aus Datei normalisieren (String oder Objekt)
+  for (const [deviceId, val] of Object.entries(rawMap || {})) {
+    const def = DEFAULT_PLACEMENTS[deviceId] || {};
+    if (typeof val === 'string') {
+      const cleanRoom = val.trim() && val.trim() !== '-' ? val.trim() : null;
+      merged[deviceId] = {
+        sensorPlacement: cleanRoom,
+        serialNumber: def.serialNumber || null
+      };
+      changed = true;
+    } else if (val && typeof val === 'object') {
+      const cleanRoom = typeof val.sensorPlacement === 'string' && val.sensorPlacement.trim() && val.sensorPlacement.trim() !== '-'
+        ? val.sensorPlacement.trim()
+        : null;
+      const cleanSn = typeof val.serialNumber === 'string' && val.serialNumber.trim() && val.serialNumber.trim() !== '-'
+        ? val.serialNumber.trim()
+        : (def.serialNumber || null);
+      if (!val.serialNumber && cleanSn) {
+        changed = true;
+      }
+      if (cleanRoom || cleanSn) {
+        merged[deviceId] = { sensorPlacement: cleanRoom, serialNumber: cleanSn };
+      }
+    }
+  }
+
+  // 2. Fehlende Sensoren aus der Start-Vorlage (z. B. neu ergaenzte Seriennummern) hinzufuegen
+  for (const [deviceId, def] of Object.entries(DEFAULT_PLACEMENTS)) {
+    if (!merged[deviceId]) {
+      merged[deviceId] = {
+        sensorPlacement: def.sensorPlacement || null,
+        serialNumber: def.serialNumber || null
+      };
+      changed = true;
+    }
+  }
+
+  const sorted = {};
+  Object.keys(merged)
+    .sort((a, b) => a.localeCompare(b, 'de', { numeric: true }))
+    .forEach((key) => {
+      sorted[key] = merged[key];
+    });
+
+  return { data: sorted, changed };
+}
 
 // Fehler beim Schreiben abfangen (z. B. schreibgeschuetztes Dateisystem) -> RAM-Fallback
 if (msg.error && msg.error.source && msg.error.source.id === '${IDS.fileOutPlacements}') {
@@ -471,7 +551,7 @@ if (msg.error && msg.error.source && msg.error.source.id === '${IDS.fileOutPlace
   node.status({
     fill: 'yellow',
     shape: 'ring',
-    text: count + ' Raeume (nur RAM, Datei schreibgeschuetzt)'
+    text: count + ' Sensoren (nur RAM, Datei schreibgeschuetzt)'
   });
   return [null, null];
 }
@@ -484,23 +564,24 @@ if (msg.error && msg.error.source && msg.error.source.id === '${IDS.fileInPlacem
   node.status({
     fill: 'blue',
     shape: 'dot',
-    text: count + ' Raeume initialisiert (Datei wird angelegt)'
+    text: count + ' Sensoren initialisiert (Datei wird angelegt)'
   });
   return [null, { payload: JSON.stringify(initial, null, 2) + '\\n' }];
 }
 
-// Datei erfolgreich gelesen -> JSON parsen und in global.sensorPlacements ablegen
+// Datei erfolgreich gelesen -> JSON parsen, ggf. um Seriennummern ergaenzen und ablegen
 try {
   const parsed = typeof msg.payload === 'string' ? JSON.parse(msg.payload) : msg.payload;
   if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-    global.set('sensorPlacements', parsed);
-    const count = Object.keys(parsed).length;
+    const { data, changed } = normalizeAndMerge(parsed);
+    global.set('sensorPlacements', data);
+    const count = Object.keys(data).length;
     node.status({
       fill: 'green',
       shape: 'dot',
-      text: count + ' Raeume aus Datei geladen'
+      text: count + ' Sensoren aus Datei geladen' + (changed ? ' (ergaenzt)' : '')
     });
-    return [null, null];
+    return [null, changed ? { payload: JSON.stringify(data, null, 2) + '\\n' } : null];
   }
 } catch (err) {
   // Ungueltiges JSON -> mit Start-Vorlage wiederherstellen
@@ -511,7 +592,7 @@ global.set('sensorPlacements', fallback);
 node.status({
   fill: 'yellow',
   shape: 'dot',
-  text: Object.keys(fallback).length + ' Raeume aus Start-Vorlage geladen'
+  text: Object.keys(fallback).length + ' Sensoren aus Start-Vorlage geladen'
 });
 return [null, { payload: JSON.stringify(fallback, null, 2) + '\\n' }];
 `.trim();

@@ -178,10 +178,41 @@ return msg;
 // -----------------------------------------------------------------------------
 const DEFAULT_PLACEMENTS = ${JSON.stringify(defaultPlacements)};
 const thermostats = global.get('thermostats') || {};
-const placements = global.get('sensorPlacements') || DEFAULT_PLACEMENTS;
+const rawPlacements = global.get('sensorPlacements') || DEFAULT_PLACEMENTS;
 const pendingMap = { ...(global.get('pendingCommands') || {}) };
 const savedBeforeFrost = global.get('savedBeforeFrost') || {};
 let pendingChanged = false;
+
+function normalizeEntry(deviceId, entry) {
+  const def = DEFAULT_PLACEMENTS[deviceId] || {};
+  if (typeof entry === 'string') {
+    const cleanRoom = entry.trim() && entry.trim() !== '-' ? entry.trim() : null;
+    return { sensorPlacement: cleanRoom, serialNumber: def.serialNumber || null };
+  }
+  if (entry && typeof entry === 'object') {
+    const cleanRoom =
+      typeof entry.sensorPlacement === 'string' && entry.sensorPlacement.trim() && entry.sensorPlacement.trim() !== '-'
+        ? entry.sensorPlacement.trim()
+        : null;
+    const cleanSn =
+      typeof entry.serialNumber === 'string' && entry.serialNumber.trim() && entry.serialNumber.trim() !== '-'
+        ? entry.serialNumber.trim()
+        : (def.serialNumber || null);
+    return { sensorPlacement: cleanRoom, serialNumber: cleanSn };
+  }
+  return {
+    sensorPlacement: def.sensorPlacement || null,
+    serialNumber: def.serialNumber || null
+  };
+}
+
+const placements = {};
+for (const key of new Set([...Object.keys(DEFAULT_PLACEMENTS), ...Object.keys(rawPlacements)])) {
+  const norm = normalizeEntry(key, rawPlacements[key]);
+  if (norm.sensorPlacement || norm.serialNumber) {
+    placements[key] = norm;
+  }
+}
 
 const list = Object.values(thermostats)
   .sort((a, b) => String(a.deviceId || '').localeCompare(String(b.deviceId || ''), 'de', { numeric: true }))
@@ -192,11 +223,9 @@ const list = Object.values(thermostats)
     const kindersicherung = typeof item.childLock === 'boolean' ? item.childLock : null;
     const betriebsmodus = item.operatingMode || null;
     const prev = item.previousReading || null;
-    const rawPlacement = placements[item.deviceId] ?? item.sensorPlacement ?? null;
-    const sensorPlacement =
-      typeof rawPlacement === 'string' && rawPlacement.trim() !== '' && rawPlacement.trim() !== '-'
-        ? rawPlacement.trim()
-        : null;
+    const norm = placements[item.deviceId] || normalizeEntry(item.deviceId, null);
+    const sensorPlacement = norm.sensorPlacement || item.sensorPlacement || null;
+    const serialNumber = norm.serialNumber || item.serialNumber || null;
 
     // Pruefen, ob ein ausstehender Steuerbefehl inzwischen durch einen neueren Uplink uebernommen wurde
     let pendingCommand = pendingMap[item.deviceId] || null;
@@ -254,6 +283,7 @@ const list = Object.values(thermostats)
       deviceId: item.deviceId,
       deviceFamily: item.deviceFamily || null,
       sensorPlacement,
+      serialNumber,
       name: item.name || item.deviceId,
       modell: item.modelName || item.deviceFamily || 'unbekannt',
       einheit: '°C',
@@ -292,14 +322,17 @@ return msg;
 
   const fnSavePlacementCode = `
 // -----------------------------------------------------------------------------
-// Speichert eine geaenderte oder neue Raumzuordnung (POST action=setPlacement)
+// Speichert Raumzuordnung & Seriennummer (POST action=setPlacement)
 // Ausgang 1 -> HTTP JSON Response an den Browser
 // Ausgang 2 -> JSON-Inhalt an file-Node (sensor-placements.json)
 // -----------------------------------------------------------------------------
 const DEFAULT_PLACEMENTS = ${JSON.stringify(defaultPlacements)};
 const body = msg.payload || {};
 const deviceId = typeof body.deviceId === 'string' ? body.deviceId.trim() : '';
-const sensorPlacement = typeof body.sensorPlacement === 'string' ? body.sensorPlacement.trim() : '';
+const rawRoom = typeof body.sensorPlacement === 'string' ? body.sensorPlacement.trim() : '';
+const rawSerial = typeof body.serialNumber === 'string' ? body.serialNumber.trim() : '';
+const sensorPlacement = rawRoom && rawRoom !== '-' ? rawRoom : null;
+const serialNumber = rawSerial && rawSerial !== '-' ? rawSerial : null;
 
 if (!deviceId) {
   msg.statusCode = 400;
@@ -308,9 +341,30 @@ if (!deviceId) {
   return [msg, null];
 }
 
-const current = { ...(global.get('sensorPlacements') || DEFAULT_PLACEMENTS) };
-if (sensorPlacement && sensorPlacement !== '-') {
-  current[deviceId] = sensorPlacement;
+const rawCurrent = global.get('sensorPlacements') || DEFAULT_PLACEMENTS;
+const current = {};
+for (const [key, val] of Object.entries(rawCurrent)) {
+  const def = DEFAULT_PLACEMENTS[key] || {};
+  if (typeof val === 'string') {
+    const r = val.trim() && val.trim() !== '-' ? val.trim() : null;
+    if (r || def.serialNumber) {
+      current[key] = { sensorPlacement: r, serialNumber: def.serialNumber || null };
+    }
+  } else if (val && typeof val === 'object') {
+    const r = typeof val.sensorPlacement === 'string' && val.sensorPlacement.trim() && val.sensorPlacement.trim() !== '-'
+      ? val.sensorPlacement.trim()
+      : null;
+    const s = typeof val.serialNumber === 'string' && val.serialNumber.trim() && val.serialNumber.trim() !== '-'
+      ? val.serialNumber.trim()
+      : null;
+    if (r || s) {
+      current[key] = { sensorPlacement: r, serialNumber: s };
+    }
+  }
+}
+
+if (sensorPlacement || serialNumber) {
+  current[deviceId] = { sensorPlacement, serialNumber };
 } else {
   delete current[deviceId];
 }
@@ -326,18 +380,20 @@ global.set('sensorPlacements', sorted);
 
 const thermostats = global.get('thermostats') || {};
 if (thermostats[deviceId]) {
-  thermostats[deviceId].sensorPlacement = sorted[deviceId] || null;
+  thermostats[deviceId].sensorPlacement = sensorPlacement;
+  thermostats[deviceId].serialNumber = serialNumber;
   global.set('thermostats', thermostats);
 }
 
-node.status({ fill: 'green', shape: 'dot', text: 'Raum gespeichert: ' + deviceId });
+node.status({ fill: 'green', shape: 'dot', text: 'Gespeichert: ' + deviceId });
 
 msg.statusCode = 200;
 msg.headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
 msg.payload = {
   ok: true,
   deviceId,
-  sensorPlacement: sorted[deviceId] || null,
+  sensorPlacement,
+  serialNumber,
   placements: sorted
 };
 

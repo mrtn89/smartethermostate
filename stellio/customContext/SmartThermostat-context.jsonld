@@ -8,6 +8,7 @@
     "description": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/smartethermostate/SmartThermostat-fields.jsonld#/definitions/description",
     "deviceId": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/smartethermostate/SmartThermostat-fields.jsonld#/definitions/deviceId",
     "deviceEui": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/smartethermostate/SmartThermostat-fields.jsonld#/definitions/deviceEui",
+    "serialNumber": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/smartethermostate/SmartThermostat-fields.jsonld#/definitions/serialNumber",
     "applicationId": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/smartethermostate/SmartThermostat-fields.jsonld#/definitions/applicationId",
     "brandName": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/smartethermostate/SmartThermostat-fields.jsonld#/definitions/brandName",
     "modelName": "https://context.{{ DOMAIN }}/customDataModels/Infrastructure/smartethermostate/SmartThermostat-fields.jsonld#/definitions/modelName",

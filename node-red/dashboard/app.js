@@ -118,10 +118,28 @@
     }
   }
 
+  function getPlacementInfo(item) {
+    const entry = state.placements[item.deviceId];
+    let rawRoom = item.sensorPlacement;
+    let rawSerial = item.serialNumber;
+
+    if (typeof entry === 'string') {
+      rawRoom = entry;
+    } else if (entry && typeof entry === 'object') {
+      if (entry.sensorPlacement !== undefined) rawRoom = entry.sensorPlacement;
+      if (entry.serialNumber !== undefined) rawSerial = entry.serialNumber;
+    }
+
+    const sensorPlacement =
+      typeof rawRoom === 'string' && rawRoom.trim() !== '' && rawRoom.trim() !== '-' ? rawRoom.trim() : '';
+    const serialNumber =
+      typeof rawSerial === 'string' && rawSerial.trim() !== '' && rawSerial.trim() !== '-' ? rawSerial.trim() : '';
+
+    return { sensorPlacement, serialNumber };
+  }
+
   function getPlacement(item) {
-    const fromMap = state.placements[item.deviceId];
-    const value = fromMap !== undefined ? fromMap : item.sensorPlacement;
-    return typeof value === 'string' && value.trim() !== '' && value.trim() !== '-' ? value.trim() : '';
+    return getPlacementInfo(item).sensorPlacement;
   }
 
   function renderTable() {
@@ -153,7 +171,7 @@
 
     const query = state.search.trim().toLowerCase();
     const filtered = state.thermostats.filter((item) => {
-      const placement = getPlacement(item);
+      const { sensorPlacement: placement, serialNumber } = getPlacementInfo(item);
 
       if (state.filter === 'unassigned') {
         if (placement) return false;
@@ -168,7 +186,7 @@
       }
 
       if (query) {
-        const haystack = `${placement} ${item.name || ''} ${item.deviceId || ''} ${item.modell || ''}`.toLowerCase();
+        const haystack = `${placement} ${serialNumber} ${item.name || ''} ${item.deviceId || ''} ${item.modell || ''}`.toLowerCase();
         if (!haystack.includes(query)) return false;
       }
 
@@ -187,7 +205,7 @@
         const prev = item.vorherig || null;
         const changes = item.aenderungen || null;
         const pending = item.pendingCommand || null;
-        const placement = getPlacement(item);
+        const { sensorPlacement: placement, serialNumber } = getPlacementInfo(item);
         const isEditing = state.editingDeviceId === item.deviceId;
         const checked = state.selected.has(item.deviceId) ? 'checked' : '';
 
@@ -218,8 +236,16 @@
                 class="placement-input"
                 name="sensorPlacement"
                 value="${escapeHtml(placement)}"
-                placeholder="z. B. R. 5 Klasse 1 EG"
+                placeholder="Raum (z. B. R. 5 Klasse 1 EG)"
                 aria-label="Raumzuordnung für ${escapeHtml(item.deviceId)}"
+              />
+              <input
+                type="text"
+                class="placement-input placement-input-mono"
+                name="serialNumber"
+                value="${escapeHtml(serialNumber)}"
+                placeholder="Seriennummer (z. B. 7XUN8124725GV9)"
+                aria-label="Seriennummer für ${escapeHtml(item.deviceId)}"
               />
               <button type="submit" class="btn-save-room">Speichern</button>
               <button type="button" class="btn-cancel-room">Abbrechen</button>
@@ -234,10 +260,20 @@
                 type="button"
                 class="btn-edit-room"
                 data-edit-device="${escapeHtml(item.deviceId)}"
-                title="Raumzuordnung (sensorPlacement) bearbeiten"
-              >${placement ? '✎ Raum' : '＋ Raum'}</button>
+                title="Raumzuordnung und Seriennummer bearbeiten"
+              >${placement ? '✎ Bearbeiten' : '＋ Bearbeiten'}</button>
             </div>
           `;
+
+        const serialRowHtml =
+          !isEditing && serialNumber
+            ? `
+              <div class="serial-row">
+                <span class="serial-label">SN:</span>
+                <span class="serial-val">${escapeHtml(serialNumber)}</span>
+              </div>
+            `
+            : '';
 
         return `
           <tr>
@@ -251,6 +287,7 @@
                 <span class="model-tag">${escapeHtml(item.modell || 'unbekannt')}</span>
                 ${extraTags.join('')}
               </div>
+              ${serialRowHtml}
             </td>
             <td class="cell-prev cell-prev-start">
               <span class="temp-val-muted">${escapeHtml(prev ? formatTemp(prev.istTemperatur) : '–')}</span>
@@ -411,8 +448,10 @@
     }
   }
 
-  async function savePlacement(deviceId, sensorPlacement) {
+  async function savePlacement(deviceId, sensorPlacement, serialNumber) {
     try {
+      const cleanRoom = String(sensorPlacement || '').trim();
+      const cleanSerial = String(serialNumber || '').trim();
       const response = await fetch(window.location.pathname, {
         method: 'POST',
         credentials: 'same-origin',
@@ -423,7 +462,8 @@
         body: JSON.stringify({
           action: 'setPlacement',
           deviceId,
-          sensorPlacement
+          sensorPlacement: cleanRoom,
+          serialNumber: cleanSerial
         })
       });
 
@@ -434,27 +474,34 @@
       const data = await response.json();
       if (data.placements && typeof data.placements === 'object') {
         state.placements = data.placements;
-      } else if (sensorPlacement.trim()) {
-        state.placements[deviceId] = sensorPlacement.trim();
+      } else if (cleanRoom || cleanSerial) {
+        state.placements[deviceId] = {
+          sensorPlacement: cleanRoom && cleanRoom !== '-' ? cleanRoom : null,
+          serialNumber: cleanSerial && cleanSerial !== '-' ? cleanSerial : null
+        };
       } else {
         delete state.placements[deviceId];
       }
 
       const target = state.thermostats.find((t) => t.deviceId === deviceId);
       if (target) {
-        target.sensorPlacement = sensorPlacement.trim() || null;
+        target.sensorPlacement = cleanRoom && cleanRoom !== '-' ? cleanRoom : null;
+        target.serialNumber = cleanSerial && cleanSerial !== '-' ? cleanSerial : null;
       }
 
       state.editingDeviceId = null;
+      const parts = [];
+      if (cleanRoom) parts.push(`Raum „${cleanRoom}“`);
+      if (cleanSerial) parts.push(`SN „${cleanSerial}“`);
       setBanner(
-        sensorPlacement.trim()
-          ? `Raumzuordnung für ${deviceId} gespeichert: „${sensorPlacement.trim()}“`
-          : `Raumzuordnung für ${deviceId} entfernt.`,
+        parts.length > 0
+          ? `Zuordnung für ${deviceId} gespeichert (${parts.join(', ')}).`
+          : `Zuordnung für ${deviceId} entfernt.`,
         'ok'
       );
       renderTable();
     } catch (error) {
-      setBanner(`Raumzuordnung konnte nicht gespeichert werden (${error.message}).`);
+      setBanner(`Zuordnung konnte nicht gespeichert werden (${error.message}).`);
     }
   }
 
@@ -588,9 +635,10 @@
       if (!form) return;
       event.preventDefault();
       const deviceId = form.dataset.deviceId;
-      const input = form.querySelector('.placement-input');
-      if (deviceId && input) {
-        savePlacement(deviceId, input.value || '');
+      const roomInput = form.querySelector('input[name="sensorPlacement"]');
+      const serialInput = form.querySelector('input[name="serialNumber"]');
+      if (deviceId && roomInput) {
+        savePlacement(deviceId, roomInput.value || '', serialInput ? serialInput.value || '' : '');
       }
     });
 

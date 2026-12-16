@@ -1,50 +1,242 @@
 {
-  "gs-dahl-thermostat-1": "R. Medien OG Altbau",
-  "gs-dahl-thermostat-2": "R. Schulleitung / Sekretariat EG 1",
-  "gs-dahl-thermostat-3": "Nebeneingang Flur EG",
-  "gs-dahl-thermostat-4": "R. Gruppenraum 5 EG",
-  "gs-dahl-thermostat-5": "R. 5 Klasse 1 EG",
-  "gs-dahl-thermostat-6": "R. 5 Klasse 2 EG",
-  "gs-dahl-thermostat-7": "R. 5 Klasse 3 EG",
-  "gs-dahl-thermostat-8": "R. Gruppenraum 6 EG",
-  "gs-dahl-thermostat-9": "R. Gruppenraum 1 EG",
-  "gs-dahl-thermostat-10": "R. 4 Betreuung 1 ZwG Altbau",
-  "gs-dahl-thermostat-11": "R. 4 Betreuung 2 ZwG Altbau",
-  "gs-dahl-thermostat-12": "R. 4 Betreuung 3 ZwG Altbau",
-  "gs-dahl-thermostat-13": "R. 6 Klasse 1 EG",
-  "gs-dahl-thermostat-14": "R. 6 Klasse 2 EG",
-  "gs-dahl-thermostat-15": "R. 6 Klasse 3 EG",
-  "gs-dahl-thermostat-16": "R. 1 Klasse 1 EG",
-  "gs-dahl-thermostat-17": "R. 1 Klasse 2 EG",
-  "gs-dahl-thermostat-18": "R. 1 Klasse 3 EG",
-  "gs-dahl-thermostat-19": "R. 1 Klasse 4 EG",
-  "gs-dahl-thermostat-20": "R. 2 Klasse 1 EG",
-  "gs-dahl-thermostat-21": "Defekt",
-  "gs-dahl-thermostat-22": "R. 2 Klasse 2 EG",
-  "gs-dahl-thermostat-23": "R. 2 Klasse 3 EG",
-  "gs-dahl-thermostat-24": "R. 2 Klasse 4 EG",
-  "gs-dahl-thermostat-25": "R. Lehrertoilette EG",
-  "gs-dahl-thermostat-31": "Defekt fährt nicht zu",
-  "gs-dahl-thermostat-32": "R. Schulleitung / Sekretariat EG 2",
-  "gs-dahl-thermostat-33": "R. Kopierer / Verwaltung EG 1",
-  "gs-dahl-thermostat-34": "R. Kopierer / Verwaltung EG 2",
-  "gs-dahl-thermostat-35": "R. Lehrerzimmer EG 2",
-  "gs-dahl-thermostat-36": "R. Lehrerzimmer EG 3",
-  "gs-dahl-thermostat-37": "R. Ruheraum OG Altbau",
-  "gs-dahl-thermostat-38": "R. Computer LS 1 OG Altbau",
-  "gs-dahl-thermostat-39": "R. 3 Bücherei 1 ZwG Altbau",
-  "gs-dahl-thermostat-40": "Flur vor Hausmeisterraum EG",
-  "gs-dahl-thermostat-41": "Flur vor Bücherei ZwG Altbau 2",
-  "gs-dahl-thermostat-42": "R. 3 Bücherei 3 ZwG Altbau",
-  "gs-dahl-thermostat-43": "R. Nähen OG Altbau",
-  "gs-dahl-thermostat-44": "R. Computer Rs 2 OG Altbau",
-  "gs-dahl-thermostat-45": "R. Hausmeisterraum EG / Serverraum",
-  "gs-dahl-thermostat-46": "R. Gruppenraum 2 EG",
-  "gs-dahl-thermostat-47": "R. Lehrerzimmer EG 1",
-  "gs-dahl-thermostat-48": "R. 3 Küche ZwG Altbau",
-  "gs-dahl-thermostat-49": "Flur vor Bücherei ZwG Altbau 1",
-  "gs-dahl-thermostat-50": "R. 3 Bücherei 2 ZwG Altbau",
-  "gs-dahl-thermostat-51": "WC EG Jungen",
-  "gs-dahl-thermostat-53": "WC OG Altbau",
-  "gs-dahl-thermostat-54": "WC EG Mädchen"
+  "gs-dahl-thermostat-1": {
+    "sensorPlacement": "R. Medien OG Altbau",
+    "serialNumber": "J4DG810675KHT3"
+  },
+  "gs-dahl-thermostat-2": {
+    "sensorPlacement": "R. Schulleitung / Sekretariat EG 1",
+    "serialNumber": "WSXJ8121913MAU"
+  },
+  "gs-dahl-thermostat-3": {
+    "sensorPlacement": "Nebeneingang Flur EG",
+    "serialNumber": "ANER812157H3CK"
+  },
+  "gs-dahl-thermostat-4": {
+    "sensorPlacement": "R. Gruppenraum 5 EG",
+    "serialNumber": "L9RS8106865A9L"
+  },
+  "gs-dahl-thermostat-5": {
+    "sensorPlacement": "R. 5 Klasse 1 EG",
+    "serialNumber": "7XUN8124725GV9"
+  },
+  "gs-dahl-thermostat-6": {
+    "sensorPlacement": "R. 5 Klasse 2 EG",
+    "serialNumber": "19XH810696CLMD"
+  },
+  "gs-dahl-thermostat-7": {
+    "sensorPlacement": "R. 5 Klasse 3 EG",
+    "serialNumber": "RFW1812160NCUF"
+  },
+  "gs-dahl-thermostat-8": {
+    "sensorPlacement": "R. Gruppenraum 6 EG",
+    "serialNumber": "G57981212169MW"
+  },
+  "gs-dahl-thermostat-9": {
+    "sensorPlacement": "R. Gruppenraum 1 EG",
+    "serialNumber": "PXTR812574P6CD"
+  },
+  "gs-dahl-thermostat-10": {
+    "sensorPlacement": "R. 4 Betreuung 1 ZwG Altbau",
+    "serialNumber": "64S7812583PEUW"
+  },
+  "gs-dahl-thermostat-11": {
+    "sensorPlacement": "R. 4 Betreuung 2 ZwG Altbau",
+    "serialNumber": "V17E812146VFCJ"
+  },
+  "gs-dahl-thermostat-12": {
+    "sensorPlacement": "R. 4 Betreuung 3 ZwG Altbau",
+    "serialNumber": "CNJ7810736HPJR"
+  },
+  "gs-dahl-thermostat-13": {
+    "sensorPlacement": "R. 6 Klasse 1 EG",
+    "serialNumber": "SNG4810796XD41"
+  },
+  "gs-dahl-thermostat-14": {
+    "sensorPlacement": "R. 6 Klasse 2 EG",
+    "serialNumber": "CG3S810665NVF7"
+  },
+  "gs-dahl-thermostat-15": {
+    "sensorPlacement": "R. 6 Klasse 3 EG",
+    "serialNumber": "59HW810682HKGS"
+  },
+  "gs-dahl-thermostat-16": {
+    "sensorPlacement": "R. 1 Klasse 1 EG",
+    "serialNumber": "3TFH812114LATJ"
+  },
+  "gs-dahl-thermostat-17": {
+    "sensorPlacement": "R. 1 Klasse 2 EG",
+    "serialNumber": "6HMD810738196E"
+  },
+  "gs-dahl-thermostat-18": {
+    "sensorPlacement": "R. 1 Klasse 3 EG",
+    "serialNumber": "U7WG8121319US4"
+  },
+  "gs-dahl-thermostat-19": {
+    "sensorPlacement": "R. 1 Klasse 4 EG",
+    "serialNumber": "4MPT81211673N9"
+  },
+  "gs-dahl-thermostat-20": {
+    "sensorPlacement": "R. 2 Klasse 1 EG",
+    "serialNumber": "1GKU810802FL3V"
+  },
+  "gs-dahl-thermostat-21": {
+    "sensorPlacement": "Defekt",
+    "serialNumber": "LHSM810756CT9J"
+  },
+  "gs-dahl-thermostat-22": {
+    "sensorPlacement": "R. 2 Klasse 2 EG",
+    "serialNumber": "VKR1810689WHFD"
+  },
+  "gs-dahl-thermostat-23": {
+    "sensorPlacement": "R. 2 Klasse 3 EG",
+    "serialNumber": "W5TH8124709KFS"
+  },
+  "gs-dahl-thermostat-24": {
+    "sensorPlacement": "R. 2 Klasse 4 EG",
+    "serialNumber": "6D4R812220KRG5"
+  },
+  "gs-dahl-thermostat-25": {
+    "sensorPlacement": "R. Lehrertoilette EG",
+    "serialNumber": "XEN4810741RLK3"
+  },
+  "gs-dahl-thermostat-26": {
+    "sensorPlacement": null,
+    "serialNumber": "TW6D810870X3ET"
+  },
+  "gs-dahl-thermostat-27": {
+    "sensorPlacement": null,
+    "serialNumber": "U4E78107445CN9"
+  },
+  "gs-dahl-thermostat-28": {
+    "sensorPlacement": null,
+    "serialNumber": "J465810871U51A"
+  },
+  "gs-dahl-thermostat-29": {
+    "sensorPlacement": null,
+    "serialNumber": "XMR4810677TXR5"
+  },
+  "gs-dahl-thermostat-30": {
+    "sensorPlacement": null,
+    "serialNumber": "TCU1812474NWE7"
+  },
+  "gs-dahl-thermostat-31": {
+    "sensorPlacement": "Defekt fährt nicht zu",
+    "serialNumber": "5P4K810737S7LN"
+  },
+  "gs-dahl-thermostat-32": {
+    "sensorPlacement": "R. Schulleitung / Sekretariat EG 2",
+    "serialNumber": "41MP810866GPLH"
+  },
+  "gs-dahl-thermostat-33": {
+    "sensorPlacement": "R. Kopierer / Verwaltung EG 1",
+    "serialNumber": "G4S18108675US3"
+  },
+  "gs-dahl-thermostat-34": {
+    "sensorPlacement": "R. Kopierer / Verwaltung EG 2",
+    "serialNumber": "RLJ18107753URW"
+  },
+  "gs-dahl-thermostat-35": {
+    "sensorPlacement": "R. Lehrerzimmer EG 2",
+    "serialNumber": "PM648107035AKP"
+  },
+  "gs-dahl-thermostat-36": {
+    "sensorPlacement": "R. Lehrerzimmer EG 3",
+    "serialNumber": "5JRG812183T14C"
+  },
+  "gs-dahl-thermostat-37": {
+    "sensorPlacement": "R. Ruheraum OG Altbau",
+    "serialNumber": "TWPS8122677F6M"
+  },
+  "gs-dahl-thermostat-38": {
+    "sensorPlacement": "R. Computer LS 1 OG Altbau",
+    "serialNumber": "T9W7812292SFTW"
+  },
+  "gs-dahl-thermostat-39": {
+    "sensorPlacement": "R. 3 Bücherei 1 ZwG Altbau",
+    "serialNumber": "EDSP8125549R34"
+  },
+  "gs-dahl-thermostat-40": {
+    "sensorPlacement": "Flur vor Hausmeisterraum EG",
+    "serialNumber": "M43E812229PCSE"
+  },
+  "gs-dahl-thermostat-41": {
+    "sensorPlacement": "Flur vor Bücherei ZwG Altbau 2",
+    "serialNumber": "P3GX812248XSU9"
+  },
+  "gs-dahl-thermostat-42": {
+    "sensorPlacement": "R. 3 Bücherei 3 ZwG Altbau",
+    "serialNumber": "EW9H812454HTMN"
+  },
+  "gs-dahl-thermostat-43": {
+    "sensorPlacement": "R. Nähen OG Altbau",
+    "serialNumber": "FERG8125856GU9"
+  },
+  "gs-dahl-thermostat-44": {
+    "sensorPlacement": "R. Computer Rs 2 OG Altbau",
+    "serialNumber": "1AXU8124815X1H"
+  },
+  "gs-dahl-thermostat-45": {
+    "sensorPlacement": "R. Hausmeisterraum EG / Serverraum",
+    "serialNumber": "KSHN81245516MU"
+  },
+  "gs-dahl-thermostat-46": {
+    "sensorPlacement": "R. Gruppenraum 2 EG",
+    "serialNumber": "XGHF812651WLRG"
+  },
+  "gs-dahl-thermostat-47": {
+    "sensorPlacement": "R. Lehrerzimmer EG 1",
+    "serialNumber": "WA1R8126254C9N"
+  },
+  "gs-dahl-thermostat-48": {
+    "sensorPlacement": "R. 3 Küche ZwG Altbau",
+    "serialNumber": "U1S7812623HC6K"
+  },
+  "gs-dahl-thermostat-49": {
+    "sensorPlacement": "Flur vor Bücherei ZwG Altbau 1",
+    "serialNumber": "U71W812482JKFM"
+  },
+  "gs-dahl-thermostat-50": {
+    "sensorPlacement": "R. 3 Bücherei 2 ZwG Altbau",
+    "serialNumber": "S4L1812635XM1E"
+  },
+  "gs-dahl-thermostat-51": {
+    "sensorPlacement": "WC EG Jungen",
+    "serialNumber": "XDN0031812"
+  },
+  "gs-dahl-thermostat-52": {
+    "sensorPlacement": null,
+    "serialNumber": "XDN0031885"
+  },
+  "gs-dahl-thermostat-53": {
+    "sensorPlacement": "WC OG Altbau",
+    "serialNumber": "XDN0031802"
+  },
+  "gs-dahl-thermostat-54": {
+    "sensorPlacement": "WC EG Mädchen",
+    "serialNumber": "XDN0031811"
+  },
+  "gs-dahl-thermostat-55": {
+    "sensorPlacement": null,
+    "serialNumber": "XDN0031846"
+  },
+  "gs-dahl-thermostat-56": {
+    "sensorPlacement": null,
+    "serialNumber": "XDN0031841"
+  },
+  "gs-dahl-thermostat-57": {
+    "sensorPlacement": null,
+    "serialNumber": "XDN0031861"
+  },
+  "gs-dahl-thermostat-58": {
+    "sensorPlacement": null,
+    "serialNumber": "XDN0031499"
+  },
+  "gs-dahl-thermostat-59": {
+    "sensorPlacement": null,
+    "serialNumber": "XDN0031853"
+  },
+  "gs-dahl-thermostat-60": {
+    "sensorPlacement": null,
+    "serialNumber": "XDN0031509"
+  }
 }
