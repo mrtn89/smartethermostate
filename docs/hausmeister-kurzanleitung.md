@@ -9,7 +9,7 @@ Beim Aufruf fragt der Browser nach **Benutzername und Passwort** (Zugangsdaten e
 
 Alle Thermostate, die sich über LoRaWAN melden, erscheinen **automatisch** in der Tabelle – die Ansicht aktualisiert sich alle 15 Sekunden von selbst (oder jederzeit über **Aktualisieren** oben rechts).
 
-![Thermostat-Übersicht mit Vorher/Aktuell-Vergleich, Suche und Filter](images/dashboard-uebersicht.jpg)
+![Thermostat-Übersicht mit Vorher/Aktuell-Vergleich, Suche und Filter](images/dashboard-uebersicht.png)
 
 ### Aufbau der Tabelle (von links nach rechts)
 - **Auswahlkästchen (links):** Zum gleichzeitigen Auswählen mehrerer Thermostate (z. B. aller Heizkörper eines Klassenraums oder eines ganzen Gebäudes).
