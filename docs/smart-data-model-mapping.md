@@ -24,6 +24,7 @@ Dieses Dokument beschreibt die vollständige Standardisierung der LoRaWAN-Thermo
 | `description` | Raum-Metadaten (optional) | Raum-Metadaten (optional) | `GSMA-Commons` | `string` | – |
 | `deviceId` | `end_device_ids.device_id` | `end_device_ids.device_id` | Olpe-Konvention (`SmokeDetector`) | `string` | – |
 | `deviceEui` | `end_device_ids.dev_eui` | `end_device_ids.dev_eui` | Olpe-Konvention (`SmokeDetector`) | `string` | – |
+| `serialNumber` | Zuordnung (`sensor-placements.json`) | Zuordnung (`sensor-placements.json`) | `Device` (`serialNumber`) | `string` | – |
 | `applicationId` | `end_device_ids.application_ids.application_id` | `end_device_ids.application_ids.application_id` | Olpe-Konvention (`SmokeDetector`) | `string` | – |
 | `brandName` | `"MClimate"` | `"dnt"` | `DeviceModel` | `string` | – |
 | `modelName` | `"Vicki"` | `"LW-eTRV"` / `"LW-eTRV-C"` | `DeviceModel` | `string` | – |
@@ -33,6 +34,7 @@ Dieses Dokument beschreibt die vollständige Standardisierung der LoRaWAN-Thermo
 | `controlledProperty` | `["temperature", "humidity"]` | `["temperature"]` | `Device` (`ControlledPropertyType`) | `string[]` | – |
 | `supportedProtocol` | `["lora"]` | `["lora"]` | `Device` (`SupportedProtocolType`) | `string[]` | – |
 | `controlledAsset` | Raum-/Gebäudebezeichnung (optional) | Raum-/Gebäudebezeichnung (optional) | `Device` | `string[]` | – |
+| `sensorPlacement` | Raumzuordnung (`sensor-placements.json`) | Raumzuordnung (`sensor-placements.json`) | Smart Data Models (`sensorPlacement`) | `string` | – |
 | `location` | GeoJSON `Point` (optional) | GeoJSON `Point` (optional) | `Location-Commons` | `GeoProperty` | – |
 
 ### 2. Klima- & Heizungssteuerung
