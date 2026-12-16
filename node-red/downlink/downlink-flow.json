@@ -20,7 +20,7 @@
     "id": "grp-downlink-pipeline",
     "type": "group",
     "z": "tab-downlink-steuerung",
-    "name": "Downlink-Verarbeitung (Modell-Verzweigung -> TTI MQTT v3)",
+    "name": "Downlink-Verarbeitung (kreuzungsfrei, eigener Debug-Node je Fehlerstelle)",
     "style": {
       "fill": "#f3e8ff",
       "label": true,
@@ -29,18 +29,21 @@
     "nodes": [
       "link-in-downlink-control",
       "fn-downlink-prepare",
+      "n-debug-prepare-error",
       "sw-downlink-family",
+      "n-debug-unknown-family-error",
       "fn-encode-vicki",
+      "n-debug-vicki-error",
       "fn-encode-dnt",
+      "n-debug-dnt-error",
       "fn-build-tti-mqtt",
       "n-mqtt-out-downlink",
-      "n-debug-downlink-sent",
-      "n-debug-downlink-error"
+      "n-debug-downlink-sent"
     ],
     "x": 34,
-    "y": 79,
-    "w": 1412,
-    "h": 242
+    "y": 69,
+    "w": 1622,
+    "h": 272
   },
   {
     "id": "link-in-downlink-control",
@@ -52,7 +55,7 @@
       "link-out-dashboard-control"
     ],
     "x": 150,
-    "y": 155,
+    "y": 190,
     "wires": [
       [
         "fn-downlink-prepare"
@@ -65,23 +68,41 @@
     "z": "tab-downlink-steuerung",
     "g": "grp-downlink-pipeline",
     "name": "Befehl prüfen & Modell lesen",
-    "func": "/**\n * @file constants.js\n * @description Zentrale Konstanten, Modell-Identifikatoren und Grenzwerte fuer die Thermostat-Pipeline.\n *\n * WICHTIG: ENTITY_TYPE (\"SmartThermostat\") muss exakt mit den Stellio-Kontextdateien\n * unter stellio/customContext/SmartThermostat-context.jsonld und\n * stellio/customDataModels/Infrastructure/smartethermostate/SmartThermostat.json\n * uebereinstimmen.\n */\n\nconst ENTITY_TYPE = 'SmartThermostat';\n\nconst DEVICE_FAMILIES = Object.freeze({\n  MCLIMATE_VICKI: 'mclimate-vicki',\n  DNT_LW_ETRV: 'dnt-lw-etrv',\n  DNT_LW_ETRV_C: 'dnt-lw-etrv-c',\n  UNKNOWN: 'unknown'\n});\n\nconst PLAUSIBILITY_LIMITS = Object.freeze({\n  temperature: { min: -40, max: 85 },\n  targetTemperature: { min: 4, max: 40 },\n  relativeHumidity: { min: 0, max: 100 },\n  openLevel: { min: 0, max: 100 },\n  batteryVoltage: { min: 0.5, max: 6.0 },\n  batteryLevel: { min: 0, max: 1 },\n  controlTargetTemperature: { min: 5.0, max: 30.0 }\n});\n\n/**\n * MClimate Vicki Betriebsmodi (Kommando 0x18 / operationalMode).\n */\nconst VICKI_OPERATIONAL_MODES = Object.freeze({\n  0: 'online',\n  1: 'auto',\n  2: 'externalTemperature'\n});\n\n/**\n * Normalisierung der dnt ACTIVE_MODE-Texte in einheitliche lowerCamelCase-Bezeichner.\n */\nconst DNT_MODE_MAP = Object.freeze({\n  'Manu Temp': 'manualTemperature',\n  'Manu_Pos': 'manualPosition',\n  'Auto': 'auto',\n  'External Control': 'externalControl',\n  'Emergency': 'emergency',\n  'Frost Protection': 'frostProtection',\n  'Boost': 'boost',\n  'Window Open': 'windowOpen',\n  'Holiday': 'holiday'\n});\n\n/**\n * Abbildung von dnt-Fehlercodes (GET_ERROR_CODE 0x07) auf normalisierte activeFaults-Bezeichner.\n * Hinweis: Im offiziellen dnt-Upstream-Decoder heisst 0x02 historisch \"VALVE_TO_TIGHT\".\n */\nconst DNT_ERROR_CODE_MAP = Object.freeze({\n  VALVE_DRIVE_READY: null,\n  VALVE_DRIVE_UNINITIALIZED: 'valveDriveUninitialized',\n  VALVE_TO_TIGHT: 'valveTooTight',\n  VALVE_TOO_TIGHT: 'valveTooTight',\n  ADJUST_RANGE_OVERSIZE: 'adjustRangeOversize',\n  ADJUST_RANGE_UNDERSIZE: 'adjustRangeUndersize',\n  ADAPTION_RUN_CALC_ERROR: 'adaptionRunCalcError'\n});\n\n/**\n * UN/CEFACT-Einheitencodes gemaess NGSI-LD und Smart Data Models.\n */\nconst UNIT_CODES = Object.freeze({\n  CELSIUS: 'CEL',\n  PERCENT: 'P1',\n  VOLT: 'VLT',\n  DBM: 'DBM',\n  DB: '2N'\n});\n\nconst MAX_ERROR_LOG_ENTRIES = 500;\nconst MAX_COMMAND_LOG_ENTRIES = 200;\n\n// -----------------------------------------------------------------------------\n// Schritt 1: Steuerbefehl pruefen & Thermostat-Modell aus global.thermostats lesen\n// Erwartet msg.controlCommand = { deviceId, targetTemperature, childLock, frostProtection }\n//\n// Ausgang 1 -> Weiter zur Modell-Verzweigung (Vicki / dnt LW-eTRV / dnt LW-eTRV-C)\n// Ausgang 2 -> Fehler / Abbruch (Debug)\n// -----------------------------------------------------------------------------\nconst cmd = msg.controlCommand || msg.payload || {};\nconst deviceId = typeof cmd.deviceId === 'string' ? cmd.deviceId.trim() : '';\n\nif (!deviceId) {\n  node.status({ fill: 'red', shape: 'ring', text: 'deviceId fehlt' });\n  return [null, { payload: { ok: false, errorCode: 'MISSING_DEVICE_ID', command: cmd } }];\n}\n\nconst thermostats = global.get('thermostats') || {};\nconst device = thermostats[deviceId] || {};\nconst deviceFamily = cmd.deviceFamily || device.deviceFamily || '';\n\nif (!deviceFamily) {\n  node.status({ fill: 'yellow', shape: 'ring', text: 'Modell unbekannt: ' + deviceId });\n  return [null, {\n    payload: {\n      ok: false,\n      errorCode: 'UNKNOWN_DEVICE_FAMILY',\n      deviceId,\n      message: 'Geraetetyp unbekannt – bitte zuerst einen Uplink empfangen.'\n    }\n  }];\n}\n\n// Fuer geschlossene dnt LW-eTRV ohne Bedienelemente wird childLock sauber entfernt\nconst effectiveChildLock =\n  deviceFamily === DEVICE_FAMILIES.DNT_LW_ETRV ? undefined : cmd.childLock;\n\nmsg.deviceId = deviceId;\nmsg.deviceFamily = deviceFamily;\nmsg.applicationId = cmd.applicationId || device.applicationId || '';\nmsg.controlCommand = {\n  deviceId,\n  deviceFamily,\n  targetTemperature: cmd.targetTemperature,\n  childLock: effectiveChildLock,\n  frostProtection: Boolean(cmd.frostProtection)\n};\n\nnode.status({ fill: 'blue', shape: 'dot', text: deviceId + ' (' + deviceFamily + ')' });\nreturn [msg, null];",
+    "func": "/**\n * @file constants.js\n * @description Zentrale Konstanten, Modell-Identifikatoren und Grenzwerte fuer die Thermostat-Pipeline.\n *\n * WICHTIG: ENTITY_TYPE (\"SmartThermostat\") muss exakt mit den Stellio-Kontextdateien\n * unter stellio/customContext/SmartThermostat-context.jsonld und\n * stellio/customDataModels/Infrastructure/smartethermostate/SmartThermostat.json\n * uebereinstimmen.\n */\n\nconst ENTITY_TYPE = 'SmartThermostat';\n\nconst DEVICE_FAMILIES = Object.freeze({\n  MCLIMATE_VICKI: 'mclimate-vicki',\n  DNT_LW_ETRV: 'dnt-lw-etrv',\n  DNT_LW_ETRV_C: 'dnt-lw-etrv-c',\n  UNKNOWN: 'unknown'\n});\n\nconst PLAUSIBILITY_LIMITS = Object.freeze({\n  temperature: { min: -40, max: 85 },\n  targetTemperature: { min: 4, max: 40 },\n  relativeHumidity: { min: 0, max: 100 },\n  openLevel: { min: 0, max: 100 },\n  batteryVoltage: { min: 0.5, max: 6.0 },\n  batteryLevel: { min: 0, max: 1 },\n  controlTargetTemperature: { min: 5.0, max: 30.0 }\n});\n\n/**\n * MClimate Vicki Betriebsmodi (Kommando 0x18 / operationalMode).\n */\nconst VICKI_OPERATIONAL_MODES = Object.freeze({\n  0: 'online',\n  1: 'auto',\n  2: 'externalTemperature'\n});\n\n/**\n * Normalisierung der dnt ACTIVE_MODE-Texte in einheitliche lowerCamelCase-Bezeichner.\n */\nconst DNT_MODE_MAP = Object.freeze({\n  'Manu Temp': 'manualTemperature',\n  'Manu_Pos': 'manualPosition',\n  'Auto': 'auto',\n  'External Control': 'externalControl',\n  'Emergency': 'emergency',\n  'Frost Protection': 'frostProtection',\n  'Boost': 'boost',\n  'Window Open': 'windowOpen',\n  'Holiday': 'holiday'\n});\n\n/**\n * Abbildung von dnt-Fehlercodes (GET_ERROR_CODE 0x07) auf normalisierte activeFaults-Bezeichner.\n * Hinweis: Im offiziellen dnt-Upstream-Decoder heisst 0x02 historisch \"VALVE_TO_TIGHT\".\n */\nconst DNT_ERROR_CODE_MAP = Object.freeze({\n  VALVE_DRIVE_READY: null,\n  VALVE_DRIVE_UNINITIALIZED: 'valveDriveUninitialized',\n  VALVE_TO_TIGHT: 'valveTooTight',\n  VALVE_TOO_TIGHT: 'valveTooTight',\n  ADJUST_RANGE_OVERSIZE: 'adjustRangeOversize',\n  ADJUST_RANGE_UNDERSIZE: 'adjustRangeUndersize',\n  ADAPTION_RUN_CALC_ERROR: 'adaptionRunCalcError'\n});\n\n/**\n * UN/CEFACT-Einheitencodes gemaess NGSI-LD und Smart Data Models.\n */\nconst UNIT_CODES = Object.freeze({\n  CELSIUS: 'CEL',\n  PERCENT: 'P1',\n  VOLT: 'VLT',\n  DBM: 'DBM',\n  DB: '2N'\n});\n\nconst MAX_ERROR_LOG_ENTRIES = 500;\nconst MAX_COMMAND_LOG_ENTRIES = 200;\n\n// -----------------------------------------------------------------------------\n// Schritt 1: Steuerbefehl pruefen & Thermostat-Modell aus global.thermostats lesen\n// Erwartet msg.controlCommand = { deviceId, targetTemperature, childLock, frostProtection }\n//\n// Ausgang 1 (oben)  -> Weiter zur Modell-Verzweigung (Vicki / dnt LW-eTRV / dnt LW-eTRV-C)\n// Ausgang 2 (unten) -> Fehler: Befehl/Modell (eigener Debug-Node)\n// -----------------------------------------------------------------------------\nconst cmd = msg.controlCommand || msg.payload || {};\nconst deviceId = typeof cmd.deviceId === 'string' ? cmd.deviceId.trim() : '';\n\nif (!deviceId) {\n  node.status({ fill: 'red', shape: 'ring', text: 'deviceId fehlt' });\n  return [null, { payload: { ok: false, errorCode: 'MISSING_DEVICE_ID', command: cmd } }];\n}\n\nconst thermostats = global.get('thermostats') || {};\nconst device = thermostats[deviceId] || {};\nconst deviceFamily = cmd.deviceFamily || device.deviceFamily || '';\n\nif (!deviceFamily) {\n  node.status({ fill: 'yellow', shape: 'ring', text: 'Modell unbekannt: ' + deviceId });\n  return [null, {\n    payload: {\n      ok: false,\n      errorCode: 'UNKNOWN_DEVICE_FAMILY',\n      deviceId,\n      message: 'Geraetetyp unbekannt – bitte zuerst einen Uplink empfangen.'\n    }\n  }];\n}\n\n// Fuer geschlossene dnt LW-eTRV ohne Bedienelemente wird childLock sauber entfernt\nconst effectiveChildLock =\n  deviceFamily === DEVICE_FAMILIES.DNT_LW_ETRV ? undefined : cmd.childLock;\n\nmsg.deviceId = deviceId;\nmsg.deviceFamily = deviceFamily;\nmsg.applicationId = cmd.applicationId || device.applicationId || '';\nmsg.controlCommand = {\n  deviceId,\n  deviceFamily,\n  targetTemperature: cmd.targetTemperature,\n  childLock: effectiveChildLock,\n  frostProtection: Boolean(cmd.frostProtection)\n};\n\nnode.status({ fill: 'blue', shape: 'dot', text: deviceId + ' (' + deviceFamily + ')' });\nreturn [msg, null];",
     "outputs": 2,
     "timeout": 0,
     "noerr": 0,
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 390,
-    "y": 155,
+    "x": 385,
+    "y": 190,
     "wires": [
       [
         "sw-downlink-family"
       ],
       [
-        "n-debug-downlink-error"
+        "n-debug-prepare-error"
       ]
     ]
+  },
+  {
+    "id": "n-debug-prepare-error",
+    "type": "debug",
+    "z": "tab-downlink-steuerung",
+    "g": "grp-downlink-pipeline",
+    "name": "Fehler: Befehl / Modell",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "payload.errorCode",
+    "statusType": "msg",
+    "x": 645,
+    "y": 295,
+    "wires": []
   },
   {
     "id": "sw-downlink-family",
@@ -115,7 +136,7 @@
     "repair": false,
     "outputs": 4,
     "x": 645,
-    "y": 155,
+    "y": 190,
     "wires": [
       [
         "fn-encode-vicki"
@@ -127,9 +148,27 @@
         "fn-encode-dnt"
       ],
       [
-        "n-debug-downlink-error"
+        "n-debug-unknown-family-error"
       ]
     ]
+  },
+  {
+    "id": "n-debug-unknown-family-error",
+    "type": "debug",
+    "z": "tab-downlink-steuerung",
+    "g": "grp-downlink-pipeline",
+    "name": "Fehler: Unbekanntes Modell",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "deviceFamily",
+    "targetType": "msg",
+    "statusVal": "deviceFamily",
+    "statusType": "msg",
+    "x": 940,
+    "y": 295,
+    "wires": []
   },
   {
     "id": "fn-encode-vicki",
@@ -137,23 +176,41 @@
     "z": "tab-downlink-steuerung",
     "g": "grp-downlink-pipeline",
     "name": "MClimate Vicki Encoder (fPort 1)",
-    "func": "/**\n * @file constants.js\n * @description Zentrale Konstanten, Modell-Identifikatoren und Grenzwerte fuer die Thermostat-Pipeline.\n *\n * WICHTIG: ENTITY_TYPE (\"SmartThermostat\") muss exakt mit den Stellio-Kontextdateien\n * unter stellio/customContext/SmartThermostat-context.jsonld und\n * stellio/customDataModels/Infrastructure/smartethermostate/SmartThermostat.json\n * uebereinstimmen.\n */\n\nconst ENTITY_TYPE = 'SmartThermostat';\n\nconst DEVICE_FAMILIES = Object.freeze({\n  MCLIMATE_VICKI: 'mclimate-vicki',\n  DNT_LW_ETRV: 'dnt-lw-etrv',\n  DNT_LW_ETRV_C: 'dnt-lw-etrv-c',\n  UNKNOWN: 'unknown'\n});\n\nconst PLAUSIBILITY_LIMITS = Object.freeze({\n  temperature: { min: -40, max: 85 },\n  targetTemperature: { min: 4, max: 40 },\n  relativeHumidity: { min: 0, max: 100 },\n  openLevel: { min: 0, max: 100 },\n  batteryVoltage: { min: 0.5, max: 6.0 },\n  batteryLevel: { min: 0, max: 1 },\n  controlTargetTemperature: { min: 5.0, max: 30.0 }\n});\n\n/**\n * MClimate Vicki Betriebsmodi (Kommando 0x18 / operationalMode).\n */\nconst VICKI_OPERATIONAL_MODES = Object.freeze({\n  0: 'online',\n  1: 'auto',\n  2: 'externalTemperature'\n});\n\n/**\n * Normalisierung der dnt ACTIVE_MODE-Texte in einheitliche lowerCamelCase-Bezeichner.\n */\nconst DNT_MODE_MAP = Object.freeze({\n  'Manu Temp': 'manualTemperature',\n  'Manu_Pos': 'manualPosition',\n  'Auto': 'auto',\n  'External Control': 'externalControl',\n  'Emergency': 'emergency',\n  'Frost Protection': 'frostProtection',\n  'Boost': 'boost',\n  'Window Open': 'windowOpen',\n  'Holiday': 'holiday'\n});\n\n/**\n * Abbildung von dnt-Fehlercodes (GET_ERROR_CODE 0x07) auf normalisierte activeFaults-Bezeichner.\n * Hinweis: Im offiziellen dnt-Upstream-Decoder heisst 0x02 historisch \"VALVE_TO_TIGHT\".\n */\nconst DNT_ERROR_CODE_MAP = Object.freeze({\n  VALVE_DRIVE_READY: null,\n  VALVE_DRIVE_UNINITIALIZED: 'valveDriveUninitialized',\n  VALVE_TO_TIGHT: 'valveTooTight',\n  VALVE_TOO_TIGHT: 'valveTooTight',\n  ADJUST_RANGE_OVERSIZE: 'adjustRangeOversize',\n  ADJUST_RANGE_UNDERSIZE: 'adjustRangeUndersize',\n  ADAPTION_RUN_CALC_ERROR: 'adaptionRunCalcError'\n});\n\n/**\n * UN/CEFACT-Einheitencodes gemaess NGSI-LD und Smart Data Models.\n */\nconst UNIT_CODES = Object.freeze({\n  CELSIUS: 'CEL',\n  PERCENT: 'P1',\n  VOLT: 'VLT',\n  DBM: 'DBM',\n  DB: '2N'\n});\n\nconst MAX_ERROR_LOG_ENTRIES = 500;\nconst MAX_COMMAND_LOG_ENTRIES = 200;\n\n/**\n * @file encodeVickiDownlink.js\n * @description Erzeugt LoRaWAN-Downlink-Bytes fuer MClimate Vicki (F-Port 1).\n *\n * Verwendete Befehle gemaess offizieller MClimate Vicki Dokumentation & mclimate-payload-helper:\n *   - 0x0E <T>          : Solltemperatur (1.0 °C Aufloesung, z. B. 22 °C -> 0x0E 0x16)\n *   - 0x51 <TH> <TL>    : Solltemperatur (0.1 °C Aufloesung, T*10 als uint16 BE, z. B. 21.5 °C -> 0x51 0x00 0xD7)\n *   - 0x07 <0x01|0x00>  : Kindersicherung ein (0x01) oder aus (0x00)\n */\n\n/**\n * Kodiert Zieltemperatur und/oder Kindersicherung fuer ein MClimate Vicki Thermostat.\n *\n * @param {object} command\n * @param {number} [command.targetTemperature] Neue Solltemperatur in °C (5.0 bis 30.0)\n * @param {boolean} [command.childLock] Kindersicherung aktivieren (true) oder deaktivieren (false)\n * @returns {object} { ok: true, fPort: 1, bytes, hexPayload, base64Payload, summary, ... } oder Fehlerobjekt\n */\nfunction encodeVickiDownlink({ targetTemperature, childLock } = {}) {\n  const bytes = [];\n  const summaryParts = [];\n  let normalizedTargetTemperature;\n  let normalizedChildLock;\n\n  const hasTemperature = targetTemperature !== undefined && targetTemperature !== null && targetTemperature !== '';\n  const hasChildLock = childLock !== undefined && childLock !== null;\n\n  if (!hasTemperature && !hasChildLock) {\n    return {\n      ok: false,\n      errorCode: 'EMPTY_DOWNLINK_COMMAND',\n      errorMessage: 'Es muss mindestens eine Solltemperatur oder der Status der Kindersicherung angegeben werden.'\n    };\n  }\n\n  if (hasTemperature) {\n    const numericTemp = Number(targetTemperature);\n    const { min, max } = PLAUSIBILITY_LIMITS.controlTargetTemperature;\n    if (!Number.isFinite(numericTemp) || numericTemp < min || numericTemp > max) {\n      return {\n        ok: false,\n        errorCode: 'TARGET_TEMPERATURE_OUT_OF_RANGE',\n        errorMessage: `Solltemperatur muss zwischen ${min} °C und ${max} °C liegen (erhalten: ${targetTemperature}).`\n      };\n    }\n\n    normalizedTargetTemperature = Math.round(numericTemp * 10) / 10;\n\n    if (Number.isInteger(normalizedTargetTemperature)) {\n      // Ganzzahlige Zieltemperaturen nutzen den kompakten 2-Byte-Befehl 0x0E (kompatibel ab FW 3.5)\n      bytes.push(0x0E, Math.round(normalizedTargetTemperature));\n    } else {\n      // Nachkommastellen (z. B. 21.5 °C) nutzen den 0.1-°C-Befehl 0x51 (ab FW 4.3)\n      const tenths = Math.round(normalizedTargetTemperature * 10);\n      bytes.push(0x51, (tenths >> 8) & 0xFF, tenths & 0xFF);\n    }\n\n    summaryParts.push(`Solltemperatur ${normalizedTargetTemperature.toFixed(1)} °C`);\n  }\n\n  if (hasChildLock) {\n    if (typeof childLock !== 'boolean') {\n      return {\n        ok: false,\n        errorCode: 'INVALID_CHILD_LOCK_VALUE',\n        errorMessage: 'Der Wert fuer die Kindersicherung (childLock) muss true oder false sein.'\n      };\n    }\n    normalizedChildLock = childLock;\n    bytes.push(0x07, childLock ? 0x01 : 0x00);\n    summaryParts.push(childLock ? 'Kindersicherung EIN' : 'Kindersicherung AUS');\n  }\n\n  const buffer = Buffer.from(bytes);\n  const hexPayload = buffer.toString('hex').toUpperCase();\n  const base64Payload = buffer.toString('base64');\n\n  return {\n    ok: true,\n    fPort: 1,\n    bytes,\n    hexPayload,\n    base64Payload,\n    normalizedTargetTemperature,\n    childLock: normalizedChildLock,\n    summary: summaryParts.join(', ')\n  };\n}\n\n// -----------------------------------------------------------------------------\n// Branch 1: MClimate Vicki (fPort 1)\n// Ausgang 1 -> Kodierter Downlink an TTI MQTT Builder\n// Ausgang 2 -> Kodierfehler (Debug)\n// -----------------------------------------------------------------------------\nconst cmd = msg.controlCommand || {};\nconst encoded = encodeVickiDownlink({\n  targetTemperature: cmd.targetTemperature,\n  childLock: cmd.childLock\n});\n\nif (!encoded.ok) {\n  node.status({ fill: 'red', shape: 'ring', text: encoded.errorCode });\n  return [null, { payload: { deviceId: msg.deviceId, ...encoded } }];\n}\n\nmsg.encodedDownlink = encoded;\nnode.status({ fill: 'green', shape: 'dot', text: 'fPort 1 | ' + encoded.hexPayload });\nreturn [msg, null];",
+    "func": "/**\n * @file constants.js\n * @description Zentrale Konstanten, Modell-Identifikatoren und Grenzwerte fuer die Thermostat-Pipeline.\n *\n * WICHTIG: ENTITY_TYPE (\"SmartThermostat\") muss exakt mit den Stellio-Kontextdateien\n * unter stellio/customContext/SmartThermostat-context.jsonld und\n * stellio/customDataModels/Infrastructure/smartethermostate/SmartThermostat.json\n * uebereinstimmen.\n */\n\nconst ENTITY_TYPE = 'SmartThermostat';\n\nconst DEVICE_FAMILIES = Object.freeze({\n  MCLIMATE_VICKI: 'mclimate-vicki',\n  DNT_LW_ETRV: 'dnt-lw-etrv',\n  DNT_LW_ETRV_C: 'dnt-lw-etrv-c',\n  UNKNOWN: 'unknown'\n});\n\nconst PLAUSIBILITY_LIMITS = Object.freeze({\n  temperature: { min: -40, max: 85 },\n  targetTemperature: { min: 4, max: 40 },\n  relativeHumidity: { min: 0, max: 100 },\n  openLevel: { min: 0, max: 100 },\n  batteryVoltage: { min: 0.5, max: 6.0 },\n  batteryLevel: { min: 0, max: 1 },\n  controlTargetTemperature: { min: 5.0, max: 30.0 }\n});\n\n/**\n * MClimate Vicki Betriebsmodi (Kommando 0x18 / operationalMode).\n */\nconst VICKI_OPERATIONAL_MODES = Object.freeze({\n  0: 'online',\n  1: 'auto',\n  2: 'externalTemperature'\n});\n\n/**\n * Normalisierung der dnt ACTIVE_MODE-Texte in einheitliche lowerCamelCase-Bezeichner.\n */\nconst DNT_MODE_MAP = Object.freeze({\n  'Manu Temp': 'manualTemperature',\n  'Manu_Pos': 'manualPosition',\n  'Auto': 'auto',\n  'External Control': 'externalControl',\n  'Emergency': 'emergency',\n  'Frost Protection': 'frostProtection',\n  'Boost': 'boost',\n  'Window Open': 'windowOpen',\n  'Holiday': 'holiday'\n});\n\n/**\n * Abbildung von dnt-Fehlercodes (GET_ERROR_CODE 0x07) auf normalisierte activeFaults-Bezeichner.\n * Hinweis: Im offiziellen dnt-Upstream-Decoder heisst 0x02 historisch \"VALVE_TO_TIGHT\".\n */\nconst DNT_ERROR_CODE_MAP = Object.freeze({\n  VALVE_DRIVE_READY: null,\n  VALVE_DRIVE_UNINITIALIZED: 'valveDriveUninitialized',\n  VALVE_TO_TIGHT: 'valveTooTight',\n  VALVE_TOO_TIGHT: 'valveTooTight',\n  ADJUST_RANGE_OVERSIZE: 'adjustRangeOversize',\n  ADJUST_RANGE_UNDERSIZE: 'adjustRangeUndersize',\n  ADAPTION_RUN_CALC_ERROR: 'adaptionRunCalcError'\n});\n\n/**\n * UN/CEFACT-Einheitencodes gemaess NGSI-LD und Smart Data Models.\n */\nconst UNIT_CODES = Object.freeze({\n  CELSIUS: 'CEL',\n  PERCENT: 'P1',\n  VOLT: 'VLT',\n  DBM: 'DBM',\n  DB: '2N'\n});\n\nconst MAX_ERROR_LOG_ENTRIES = 500;\nconst MAX_COMMAND_LOG_ENTRIES = 200;\n\n/**\n * @file encodeVickiDownlink.js\n * @description Erzeugt LoRaWAN-Downlink-Bytes fuer MClimate Vicki (F-Port 1).\n *\n * Verwendete Befehle gemaess offizieller MClimate Vicki Dokumentation & mclimate-payload-helper:\n *   - 0x0E <T>          : Solltemperatur (1.0 °C Aufloesung, z. B. 22 °C -> 0x0E 0x16)\n *   - 0x51 <TH> <TL>    : Solltemperatur (0.1 °C Aufloesung, T*10 als uint16 BE, z. B. 21.5 °C -> 0x51 0x00 0xD7)\n *   - 0x07 <0x01|0x00>  : Kindersicherung ein (0x01) oder aus (0x00)\n */\n\n/**\n * Kodiert Zieltemperatur und/oder Kindersicherung fuer ein MClimate Vicki Thermostat.\n *\n * @param {object} command\n * @param {number} [command.targetTemperature] Neue Solltemperatur in °C (5.0 bis 30.0)\n * @param {boolean} [command.childLock] Kindersicherung aktivieren (true) oder deaktivieren (false)\n * @returns {object} { ok: true, fPort: 1, bytes, hexPayload, base64Payload, summary, ... } oder Fehlerobjekt\n */\nfunction encodeVickiDownlink({ targetTemperature, childLock } = {}) {\n  const bytes = [];\n  const summaryParts = [];\n  let normalizedTargetTemperature;\n  let normalizedChildLock;\n\n  const hasTemperature = targetTemperature !== undefined && targetTemperature !== null && targetTemperature !== '';\n  const hasChildLock = childLock !== undefined && childLock !== null;\n\n  if (!hasTemperature && !hasChildLock) {\n    return {\n      ok: false,\n      errorCode: 'EMPTY_DOWNLINK_COMMAND',\n      errorMessage: 'Es muss mindestens eine Solltemperatur oder der Status der Kindersicherung angegeben werden.'\n    };\n  }\n\n  if (hasTemperature) {\n    const numericTemp = Number(targetTemperature);\n    const { min, max } = PLAUSIBILITY_LIMITS.controlTargetTemperature;\n    if (!Number.isFinite(numericTemp) || numericTemp < min || numericTemp > max) {\n      return {\n        ok: false,\n        errorCode: 'TARGET_TEMPERATURE_OUT_OF_RANGE',\n        errorMessage: `Solltemperatur muss zwischen ${min} °C und ${max} °C liegen (erhalten: ${targetTemperature}).`\n      };\n    }\n\n    normalizedTargetTemperature = Math.round(numericTemp * 10) / 10;\n\n    if (Number.isInteger(normalizedTargetTemperature)) {\n      // Ganzzahlige Zieltemperaturen nutzen den kompakten 2-Byte-Befehl 0x0E (kompatibel ab FW 3.5)\n      bytes.push(0x0E, Math.round(normalizedTargetTemperature));\n    } else {\n      // Nachkommastellen (z. B. 21.5 °C) nutzen den 0.1-°C-Befehl 0x51 (ab FW 4.3)\n      const tenths = Math.round(normalizedTargetTemperature * 10);\n      bytes.push(0x51, (tenths >> 8) & 0xFF, tenths & 0xFF);\n    }\n\n    summaryParts.push(`Solltemperatur ${normalizedTargetTemperature.toFixed(1)} °C`);\n  }\n\n  if (hasChildLock) {\n    if (typeof childLock !== 'boolean') {\n      return {\n        ok: false,\n        errorCode: 'INVALID_CHILD_LOCK_VALUE',\n        errorMessage: 'Der Wert fuer die Kindersicherung (childLock) muss true oder false sein.'\n      };\n    }\n    normalizedChildLock = childLock;\n    bytes.push(0x07, childLock ? 0x01 : 0x00);\n    summaryParts.push(childLock ? 'Kindersicherung EIN' : 'Kindersicherung AUS');\n  }\n\n  const buffer = Buffer.from(bytes);\n  const hexPayload = buffer.toString('hex').toUpperCase();\n  const base64Payload = buffer.toString('base64');\n\n  return {\n    ok: true,\n    fPort: 1,\n    bytes,\n    hexPayload,\n    base64Payload,\n    normalizedTargetTemperature,\n    childLock: normalizedChildLock,\n    summary: summaryParts.join(', ')\n  };\n}\n\n// -----------------------------------------------------------------------------\n// Branch 1: MClimate Vicki (fPort 1)\n// Ausgang 1 (oben)  -> Fehler: Vicki Encoder (eigener Debug-Node, kreuzungsfrei)\n// Ausgang 2 (unten) -> Kodierter Downlink an TTI MQTT Builder\n// -----------------------------------------------------------------------------\nconst cmd = msg.controlCommand || {};\nconst encoded = encodeVickiDownlink({\n  targetTemperature: cmd.targetTemperature,\n  childLock: cmd.childLock\n});\n\nif (!encoded.ok) {\n  node.status({ fill: 'red', shape: 'ring', text: encoded.errorCode });\n  return [{ payload: { deviceId: msg.deviceId, ...encoded } }, null];\n}\n\nmsg.encodedDownlink = encoded;\nnode.status({ fill: 'green', shape: 'dot', text: 'fPort 1 | ' + encoded.hexPayload });\nreturn [null, msg];",
     "outputs": 2,
     "timeout": 0,
     "noerr": 0,
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 925,
-    "y": 120,
+    "x": 940,
+    "y": 150,
     "wires": [
       [
-        "fn-build-tti-mqtt"
+        "n-debug-vicki-error"
       ],
       [
-        "n-debug-downlink-error"
+        "fn-build-tti-mqtt"
       ]
     ]
+  },
+  {
+    "id": "n-debug-vicki-error",
+    "type": "debug",
+    "z": "tab-downlink-steuerung",
+    "g": "grp-downlink-pipeline",
+    "name": "Fehler: Vicki Encoder",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "payload.errorCode",
+    "statusType": "msg",
+    "x": 1255,
+    "y": 110,
+    "wires": []
   },
   {
     "id": "fn-encode-dnt",
@@ -161,23 +218,41 @@
     "z": "tab-downlink-steuerung",
     "g": "grp-downlink-pipeline",
     "name": "dnt LW-eTRV / -C Encoder (fPort 10)",
-    "func": "/**\n * @file constants.js\n * @description Zentrale Konstanten, Modell-Identifikatoren und Grenzwerte fuer die Thermostat-Pipeline.\n *\n * WICHTIG: ENTITY_TYPE (\"SmartThermostat\") muss exakt mit den Stellio-Kontextdateien\n * unter stellio/customContext/SmartThermostat-context.jsonld und\n * stellio/customDataModels/Infrastructure/smartethermostate/SmartThermostat.json\n * uebereinstimmen.\n */\n\nconst ENTITY_TYPE = 'SmartThermostat';\n\nconst DEVICE_FAMILIES = Object.freeze({\n  MCLIMATE_VICKI: 'mclimate-vicki',\n  DNT_LW_ETRV: 'dnt-lw-etrv',\n  DNT_LW_ETRV_C: 'dnt-lw-etrv-c',\n  UNKNOWN: 'unknown'\n});\n\nconst PLAUSIBILITY_LIMITS = Object.freeze({\n  temperature: { min: -40, max: 85 },\n  targetTemperature: { min: 4, max: 40 },\n  relativeHumidity: { min: 0, max: 100 },\n  openLevel: { min: 0, max: 100 },\n  batteryVoltage: { min: 0.5, max: 6.0 },\n  batteryLevel: { min: 0, max: 1 },\n  controlTargetTemperature: { min: 5.0, max: 30.0 }\n});\n\n/**\n * MClimate Vicki Betriebsmodi (Kommando 0x18 / operationalMode).\n */\nconst VICKI_OPERATIONAL_MODES = Object.freeze({\n  0: 'online',\n  1: 'auto',\n  2: 'externalTemperature'\n});\n\n/**\n * Normalisierung der dnt ACTIVE_MODE-Texte in einheitliche lowerCamelCase-Bezeichner.\n */\nconst DNT_MODE_MAP = Object.freeze({\n  'Manu Temp': 'manualTemperature',\n  'Manu_Pos': 'manualPosition',\n  'Auto': 'auto',\n  'External Control': 'externalControl',\n  'Emergency': 'emergency',\n  'Frost Protection': 'frostProtection',\n  'Boost': 'boost',\n  'Window Open': 'windowOpen',\n  'Holiday': 'holiday'\n});\n\n/**\n * Abbildung von dnt-Fehlercodes (GET_ERROR_CODE 0x07) auf normalisierte activeFaults-Bezeichner.\n * Hinweis: Im offiziellen dnt-Upstream-Decoder heisst 0x02 historisch \"VALVE_TO_TIGHT\".\n */\nconst DNT_ERROR_CODE_MAP = Object.freeze({\n  VALVE_DRIVE_READY: null,\n  VALVE_DRIVE_UNINITIALIZED: 'valveDriveUninitialized',\n  VALVE_TO_TIGHT: 'valveTooTight',\n  VALVE_TOO_TIGHT: 'valveTooTight',\n  ADJUST_RANGE_OVERSIZE: 'adjustRangeOversize',\n  ADJUST_RANGE_UNDERSIZE: 'adjustRangeUndersize',\n  ADAPTION_RUN_CALC_ERROR: 'adaptionRunCalcError'\n});\n\n/**\n * UN/CEFACT-Einheitencodes gemaess NGSI-LD und Smart Data Models.\n */\nconst UNIT_CODES = Object.freeze({\n  CELSIUS: 'CEL',\n  PERCENT: 'P1',\n  VOLT: 'VLT',\n  DBM: 'DBM',\n  DB: '2N'\n});\n\nconst MAX_ERROR_LOG_ENTRIES = 500;\nconst MAX_COMMAND_LOG_ENTRIES = 200;\n\n/**\n * @file encodeDntDownlink.js\n * @description Erzeugt LoRaWAN-Downlink-Bytes fuer dnt LW-eTRV und dnt LW-eTRV-C (F-Port 10).\n *\n * Verwendete Befehle gemaess dnt Handbuch Kapitel 6.2 & Uplink-Decoder:\n *   - 0x0D                : COMMAND_ID_SET_MANU_TEMPERATURE_MODE (Manueller Temperaturmodus)\n *   - 0x22 <T*2>          : COMMAND_ID_SET_SET_POINT_TEMPERATURE (0.5 °C Schritte, z. B. 21.5 °C -> 43 -> 0x2B)\n *   - 0x39 <bitmask>      : COMMAND_ID_SET_HARDWARE_LOCK (nur dnt LW-eTRV-C)\n *                           Bit 0 (0x01) = hw_factory_reset_locked (Werkseinstellungen gesperrt)\n *                           Bit 1 (0x02) = hw_set_point_temp_locked / Tastensperre (+/- Tasten)\n *   - 0x3A                : COMMAND_ID_GET_HARDWARE_LOCK (fragt den neuen Sperrstatus sofort wieder ab)\n */\n\n/**\n * Kodiert Zieltemperatur und/oder Tastensperre (Kindersicherung) fuer dnt LW-eTRV / LW-eTRV-C.\n *\n * @param {object} command\n * @param {string} command.deviceFamily \"dnt-lw-etrv\" oder \"dnt-lw-etrv-c\"\n * @param {number} [command.targetTemperature] Neue Solltemperatur in °C (5.0 bis 30.0, 0.5-°C-Raster)\n * @param {boolean} [command.childLock] Tastensperre aktivieren/deaktivieren (nur LW-eTRV-C)\n * @param {boolean} [command.preserveFactoryResetLock=true] Werkseinstellungs-Sperre am Geraet beibehalten\n * @param {boolean} [command.requestLockStatusConfirmation=true] 0x3A anhaengen zur Status-Bestaetigung\n * @returns {object}\n */\nfunction encodeDntDownlink({\n  deviceFamily,\n  targetTemperature,\n  childLock,\n  preserveFactoryResetLock = true,\n  requestLockStatusConfirmation = true\n} = {}) {\n  const bytes = [];\n  const summaryParts = [];\n  let normalizedTargetTemperature;\n  let normalizedChildLock;\n\n  const hasTemperature = targetTemperature !== undefined && targetTemperature !== null && targetTemperature !== '';\n  const hasChildLock = childLock !== undefined && childLock !== null;\n\n  if (!hasTemperature && !hasChildLock) {\n    return {\n      ok: false,\n      errorCode: 'EMPTY_DOWNLINK_COMMAND',\n      errorMessage: 'Es muss mindestens eine Solltemperatur oder der Status der Kindersicherung angegeben werden.'\n    };\n  }\n\n  if (hasTemperature) {\n    const numericTemp = Number(targetTemperature);\n    const { min, max } = PLAUSIBILITY_LIMITS.controlTargetTemperature;\n    if (!Number.isFinite(numericTemp) || numericTemp < min || numericTemp > max) {\n      return {\n        ok: false,\n        errorCode: 'TARGET_TEMPERATURE_OUT_OF_RANGE',\n        errorMessage: `Solltemperatur muss zwischen ${min} °C und ${max} °C liegen (erhalten: ${targetTemperature}).`\n      };\n    }\n\n    // dnt unterstuetzt Solltemperaturen exakt im 0.5-°C-Raster (Byte = Temperatur * 2)\n    const halfDegreeSteps = Math.round(numericTemp * 2);\n    normalizedTargetTemperature = halfDegreeSteps / 2;\n\n    bytes.push(0x0D, 0x22, halfDegreeSteps);\n    summaryParts.push(`Solltemperatur ${normalizedTargetTemperature.toFixed(1)} °C`);\n  }\n\n  if (hasChildLock) {\n    if (typeof childLock !== 'boolean') {\n      return {\n        ok: false,\n        errorCode: 'INVALID_CHILD_LOCK_VALUE',\n        errorMessage: 'Der Wert fuer die Kindersicherung (childLock) muss true oder false sein.'\n      };\n    }\n\n    if (deviceFamily === DEVICE_FAMILIES.DNT_LW_ETRV) {\n      return {\n        ok: false,\n        errorCode: 'CHILD_LOCK_NOT_SUPPORTED',\n        errorMessage:\n          'Das Modell dnt LW-eTRV besitzt keine Bedientasten am Geraet – eine Kindersicherung ist hier nicht erforderlich.'\n      };\n    }\n\n    if (deviceFamily !== DEVICE_FAMILIES.DNT_LW_ETRV_C) {\n      return {\n        ok: false,\n        errorCode: 'UNSUPPORTED_DEVICE_FAMILY',\n        errorMessage: `Kindersicherung wird fuer den Geraetetyp \"${deviceFamily}\" nicht unterstuetzt.`\n      };\n    }\n\n    normalizedChildLock = childLock;\n    let lockMask = preserveFactoryResetLock ? 0x01 : 0x00;\n    if (childLock) {\n      lockMask |= 0x02;\n    }\n\n    bytes.push(0x39, lockMask);\n    if (requestLockStatusConfirmation) {\n      bytes.push(0x3A);\n    }\n\n    summaryParts.push(childLock ? 'Kindersicherung EIN' : 'Kindersicherung AUS');\n  }\n\n  const buffer = Buffer.from(bytes);\n  const hexPayload = buffer.toString('hex').toUpperCase();\n  const base64Payload = buffer.toString('base64');\n\n  return {\n    ok: true,\n    fPort: 10,\n    bytes,\n    hexPayload,\n    base64Payload,\n    normalizedTargetTemperature,\n    childLock: normalizedChildLock,\n    summary: summaryParts.join(', ')\n  };\n}\n\n// -----------------------------------------------------------------------------\n// Branch 2: dnt LW-eTRV & dnt LW-eTRV-C (fPort 10)\n// Ausgang 1 -> Kodierter Downlink an TTI MQTT Builder\n// Ausgang 2 -> Kodierfehler (Debug)\n// -----------------------------------------------------------------------------\nconst cmd = msg.controlCommand || {};\nconst encoded = encodeDntDownlink({\n  deviceFamily: msg.deviceFamily,\n  targetTemperature: cmd.targetTemperature,\n  childLock: cmd.childLock\n});\n\nif (!encoded.ok) {\n  node.status({ fill: 'red', shape: 'ring', text: encoded.errorCode });\n  return [null, { payload: { deviceId: msg.deviceId, ...encoded } }];\n}\n\nmsg.encodedDownlink = encoded;\nnode.status({ fill: 'green', shape: 'dot', text: 'fPort 10 | ' + encoded.hexPayload });\nreturn [msg, null];",
+    "func": "/**\n * @file constants.js\n * @description Zentrale Konstanten, Modell-Identifikatoren und Grenzwerte fuer die Thermostat-Pipeline.\n *\n * WICHTIG: ENTITY_TYPE (\"SmartThermostat\") muss exakt mit den Stellio-Kontextdateien\n * unter stellio/customContext/SmartThermostat-context.jsonld und\n * stellio/customDataModels/Infrastructure/smartethermostate/SmartThermostat.json\n * uebereinstimmen.\n */\n\nconst ENTITY_TYPE = 'SmartThermostat';\n\nconst DEVICE_FAMILIES = Object.freeze({\n  MCLIMATE_VICKI: 'mclimate-vicki',\n  DNT_LW_ETRV: 'dnt-lw-etrv',\n  DNT_LW_ETRV_C: 'dnt-lw-etrv-c',\n  UNKNOWN: 'unknown'\n});\n\nconst PLAUSIBILITY_LIMITS = Object.freeze({\n  temperature: { min: -40, max: 85 },\n  targetTemperature: { min: 4, max: 40 },\n  relativeHumidity: { min: 0, max: 100 },\n  openLevel: { min: 0, max: 100 },\n  batteryVoltage: { min: 0.5, max: 6.0 },\n  batteryLevel: { min: 0, max: 1 },\n  controlTargetTemperature: { min: 5.0, max: 30.0 }\n});\n\n/**\n * MClimate Vicki Betriebsmodi (Kommando 0x18 / operationalMode).\n */\nconst VICKI_OPERATIONAL_MODES = Object.freeze({\n  0: 'online',\n  1: 'auto',\n  2: 'externalTemperature'\n});\n\n/**\n * Normalisierung der dnt ACTIVE_MODE-Texte in einheitliche lowerCamelCase-Bezeichner.\n */\nconst DNT_MODE_MAP = Object.freeze({\n  'Manu Temp': 'manualTemperature',\n  'Manu_Pos': 'manualPosition',\n  'Auto': 'auto',\n  'External Control': 'externalControl',\n  'Emergency': 'emergency',\n  'Frost Protection': 'frostProtection',\n  'Boost': 'boost',\n  'Window Open': 'windowOpen',\n  'Holiday': 'holiday'\n});\n\n/**\n * Abbildung von dnt-Fehlercodes (GET_ERROR_CODE 0x07) auf normalisierte activeFaults-Bezeichner.\n * Hinweis: Im offiziellen dnt-Upstream-Decoder heisst 0x02 historisch \"VALVE_TO_TIGHT\".\n */\nconst DNT_ERROR_CODE_MAP = Object.freeze({\n  VALVE_DRIVE_READY: null,\n  VALVE_DRIVE_UNINITIALIZED: 'valveDriveUninitialized',\n  VALVE_TO_TIGHT: 'valveTooTight',\n  VALVE_TOO_TIGHT: 'valveTooTight',\n  ADJUST_RANGE_OVERSIZE: 'adjustRangeOversize',\n  ADJUST_RANGE_UNDERSIZE: 'adjustRangeUndersize',\n  ADAPTION_RUN_CALC_ERROR: 'adaptionRunCalcError'\n});\n\n/**\n * UN/CEFACT-Einheitencodes gemaess NGSI-LD und Smart Data Models.\n */\nconst UNIT_CODES = Object.freeze({\n  CELSIUS: 'CEL',\n  PERCENT: 'P1',\n  VOLT: 'VLT',\n  DBM: 'DBM',\n  DB: '2N'\n});\n\nconst MAX_ERROR_LOG_ENTRIES = 500;\nconst MAX_COMMAND_LOG_ENTRIES = 200;\n\n/**\n * @file encodeDntDownlink.js\n * @description Erzeugt LoRaWAN-Downlink-Bytes fuer dnt LW-eTRV und dnt LW-eTRV-C (F-Port 10).\n *\n * Verwendete Befehle gemaess dnt Handbuch Kapitel 6.2 & Uplink-Decoder:\n *   - 0x0D                : COMMAND_ID_SET_MANU_TEMPERATURE_MODE (Manueller Temperaturmodus)\n *   - 0x22 <T*2>          : COMMAND_ID_SET_SET_POINT_TEMPERATURE (0.5 °C Schritte, z. B. 21.5 °C -> 43 -> 0x2B)\n *   - 0x39 <bitmask>      : COMMAND_ID_SET_HARDWARE_LOCK (nur dnt LW-eTRV-C)\n *                           Bit 0 (0x01) = hw_factory_reset_locked (Werkseinstellungen gesperrt)\n *                           Bit 1 (0x02) = hw_set_point_temp_locked / Tastensperre (+/- Tasten)\n *   - 0x3A                : COMMAND_ID_GET_HARDWARE_LOCK (fragt den neuen Sperrstatus sofort wieder ab)\n */\n\n/**\n * Kodiert Zieltemperatur und/oder Tastensperre (Kindersicherung) fuer dnt LW-eTRV / LW-eTRV-C.\n *\n * @param {object} command\n * @param {string} command.deviceFamily \"dnt-lw-etrv\" oder \"dnt-lw-etrv-c\"\n * @param {number} [command.targetTemperature] Neue Solltemperatur in °C (5.0 bis 30.0, 0.5-°C-Raster)\n * @param {boolean} [command.childLock] Tastensperre aktivieren/deaktivieren (nur LW-eTRV-C)\n * @param {boolean} [command.preserveFactoryResetLock=true] Werkseinstellungs-Sperre am Geraet beibehalten\n * @param {boolean} [command.requestLockStatusConfirmation=true] 0x3A anhaengen zur Status-Bestaetigung\n * @returns {object}\n */\nfunction encodeDntDownlink({\n  deviceFamily,\n  targetTemperature,\n  childLock,\n  preserveFactoryResetLock = true,\n  requestLockStatusConfirmation = true\n} = {}) {\n  const bytes = [];\n  const summaryParts = [];\n  let normalizedTargetTemperature;\n  let normalizedChildLock;\n\n  const hasTemperature = targetTemperature !== undefined && targetTemperature !== null && targetTemperature !== '';\n  const hasChildLock = childLock !== undefined && childLock !== null;\n\n  if (!hasTemperature && !hasChildLock) {\n    return {\n      ok: false,\n      errorCode: 'EMPTY_DOWNLINK_COMMAND',\n      errorMessage: 'Es muss mindestens eine Solltemperatur oder der Status der Kindersicherung angegeben werden.'\n    };\n  }\n\n  if (hasTemperature) {\n    const numericTemp = Number(targetTemperature);\n    const { min, max } = PLAUSIBILITY_LIMITS.controlTargetTemperature;\n    if (!Number.isFinite(numericTemp) || numericTemp < min || numericTemp > max) {\n      return {\n        ok: false,\n        errorCode: 'TARGET_TEMPERATURE_OUT_OF_RANGE',\n        errorMessage: `Solltemperatur muss zwischen ${min} °C und ${max} °C liegen (erhalten: ${targetTemperature}).`\n      };\n    }\n\n    // dnt unterstuetzt Solltemperaturen exakt im 0.5-°C-Raster (Byte = Temperatur * 2)\n    const halfDegreeSteps = Math.round(numericTemp * 2);\n    normalizedTargetTemperature = halfDegreeSteps / 2;\n\n    bytes.push(0x0D, 0x22, halfDegreeSteps);\n    summaryParts.push(`Solltemperatur ${normalizedTargetTemperature.toFixed(1)} °C`);\n  }\n\n  if (hasChildLock) {\n    if (typeof childLock !== 'boolean') {\n      return {\n        ok: false,\n        errorCode: 'INVALID_CHILD_LOCK_VALUE',\n        errorMessage: 'Der Wert fuer die Kindersicherung (childLock) muss true oder false sein.'\n      };\n    }\n\n    if (deviceFamily === DEVICE_FAMILIES.DNT_LW_ETRV) {\n      return {\n        ok: false,\n        errorCode: 'CHILD_LOCK_NOT_SUPPORTED',\n        errorMessage:\n          'Das Modell dnt LW-eTRV besitzt keine Bedientasten am Geraet – eine Kindersicherung ist hier nicht erforderlich.'\n      };\n    }\n\n    if (deviceFamily !== DEVICE_FAMILIES.DNT_LW_ETRV_C) {\n      return {\n        ok: false,\n        errorCode: 'UNSUPPORTED_DEVICE_FAMILY',\n        errorMessage: `Kindersicherung wird fuer den Geraetetyp \"${deviceFamily}\" nicht unterstuetzt.`\n      };\n    }\n\n    normalizedChildLock = childLock;\n    let lockMask = preserveFactoryResetLock ? 0x01 : 0x00;\n    if (childLock) {\n      lockMask |= 0x02;\n    }\n\n    bytes.push(0x39, lockMask);\n    if (requestLockStatusConfirmation) {\n      bytes.push(0x3A);\n    }\n\n    summaryParts.push(childLock ? 'Kindersicherung EIN' : 'Kindersicherung AUS');\n  }\n\n  const buffer = Buffer.from(bytes);\n  const hexPayload = buffer.toString('hex').toUpperCase();\n  const base64Payload = buffer.toString('base64');\n\n  return {\n    ok: true,\n    fPort: 10,\n    bytes,\n    hexPayload,\n    base64Payload,\n    normalizedTargetTemperature,\n    childLock: normalizedChildLock,\n    summary: summaryParts.join(', ')\n  };\n}\n\n// -----------------------------------------------------------------------------\n// Branch 2: dnt LW-eTRV & dnt LW-eTRV-C (fPort 10)\n// Ausgang 1 (oben)  -> Kodierter Downlink an TTI MQTT Builder\n// Ausgang 2 (unten) -> Fehler: dnt Encoder (eigener Debug-Node, kreuzungsfrei)\n// -----------------------------------------------------------------------------\nconst cmd = msg.controlCommand || {};\nconst encoded = encodeDntDownlink({\n  deviceFamily: msg.deviceFamily,\n  targetTemperature: cmd.targetTemperature,\n  childLock: cmd.childLock\n});\n\nif (!encoded.ok) {\n  node.status({ fill: 'red', shape: 'ring', text: encoded.errorCode });\n  return [null, { payload: { deviceId: msg.deviceId, ...encoded } }];\n}\n\nmsg.encodedDownlink = encoded;\nnode.status({ fill: 'green', shape: 'dot', text: 'fPort 10 | ' + encoded.hexPayload });\nreturn [msg, null];",
     "outputs": 2,
     "timeout": 0,
     "noerr": 0,
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 935,
-    "y": 190,
+    "x": 945,
+    "y": 225,
     "wires": [
       [
         "fn-build-tti-mqtt"
       ],
       [
-        "n-debug-downlink-error"
+        "n-debug-dnt-error"
       ]
     ]
+  },
+  {
+    "id": "n-debug-dnt-error",
+    "type": "debug",
+    "z": "tab-downlink-steuerung",
+    "g": "grp-downlink-pipeline",
+    "name": "Fehler: dnt Encoder",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "payload.errorCode",
+    "statusType": "msg",
+    "x": 1250,
+    "y": 265,
+    "wires": []
   },
   {
     "id": "fn-build-tti-mqtt",
@@ -192,8 +267,8 @@
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 1185,
-    "y": 155,
+    "x": 1265,
+    "y": 185,
     "wires": [
       [
         "n-mqtt-out-downlink",
@@ -216,8 +291,8 @@
     "correl": "",
     "expiry": "",
     "broker": "cfg-tti-mqtt-broker",
-    "x": 1365,
-    "y": 125,
+    "x": 1530,
+    "y": 155,
     "wires": []
   },
   {
@@ -234,26 +309,8 @@
     "targetType": "full",
     "statusVal": "hexPayload",
     "statusType": "msg",
-    "x": 1355,
-    "y": 190,
-    "wires": []
-  },
-  {
-    "id": "n-debug-downlink-error",
-    "type": "debug",
-    "z": "tab-downlink-steuerung",
-    "g": "grp-downlink-pipeline",
-    "name": "Downlink-Fehler (Debug)",
-    "active": true,
-    "tosidebar": true,
-    "console": false,
-    "tostatus": true,
-    "complete": "payload",
-    "targetType": "msg",
-    "statusVal": "payload.errorCode",
-    "statusType": "msg",
-    "x": 925,
-    "y": 275,
+    "x": 1520,
+    "y": 220,
     "wires": []
   }
 ]

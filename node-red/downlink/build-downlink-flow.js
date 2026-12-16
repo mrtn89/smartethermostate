@@ -7,7 +7,8 @@
  * verzweigt sauber nach Hersteller (MClimate Vicki -> fPort 1, dnt LW-eTRV/-C -> fPort 10),
  * kodiert die verifizierten LoRaWAN-Downlink-Bytes und sendet sie per TTI MQTT v3.
  *
- * Alle Nodes sind uebersichtlich von links nach rechts ohne kreuzende Verbindungen angeordnet.
+ * Jede Fehlerstelle hat ihren eigenen Debug-Node, sodass es keinerlei kreuzende Linien gibt
+ * und im Debug-Log sofort erkennbar ist, an welcher Stelle ein Fehler aufgetreten ist.
  */
 
 const fs = require('fs');
@@ -40,13 +41,16 @@ function buildDownlinkFlow() {
 
     linkInControl: 'link-in-downlink-control',
     fnPrepareCommand: 'fn-downlink-prepare',
+    dbgPrepareError: 'n-debug-prepare-error',
     swFamily: 'sw-downlink-family',
+    dbgUnknownFamilyError: 'n-debug-unknown-family-error',
     fnEncodeVicki: 'fn-encode-vicki',
+    dbgVickiError: 'n-debug-vicki-error',
     fnEncodeDnt: 'fn-encode-dnt',
+    dbgDntError: 'n-debug-dnt-error',
     fnBuildTtiMqtt: 'fn-build-tti-mqtt',
     mqttOutDownlink: 'n-mqtt-out-downlink',
     dbgDownlinkSent: 'n-debug-downlink-sent',
-    dbgDownlinkError: 'n-debug-downlink-error',
 
     // Gemeinsame Broker-ID mit node-red/flows.json (wird bei Import automatisch wiederverwendet)
     mqttBroker: 'cfg-tti-mqtt-broker'
@@ -59,8 +63,8 @@ ${constantsCode}
 // Schritt 1: Steuerbefehl pruefen & Thermostat-Modell aus global.thermostats lesen
 // Erwartet msg.controlCommand = { deviceId, targetTemperature, childLock, frostProtection }
 //
-// Ausgang 1 -> Weiter zur Modell-Verzweigung (Vicki / dnt LW-eTRV / dnt LW-eTRV-C)
-// Ausgang 2 -> Fehler / Abbruch (Debug)
+// Ausgang 1 (oben)  -> Weiter zur Modell-Verzweigung (Vicki / dnt LW-eTRV / dnt LW-eTRV-C)
+// Ausgang 2 (unten) -> Fehler: Befehl/Modell (eigener Debug-Node)
 // -----------------------------------------------------------------------------
 const cmd = msg.controlCommand || msg.payload || {};
 const deviceId = typeof cmd.deviceId === 'string' ? cmd.deviceId.trim() : '';
@@ -112,8 +116,8 @@ ${encodeVickiCode}
 
 // -----------------------------------------------------------------------------
 // Branch 1: MClimate Vicki (fPort 1)
-// Ausgang 1 -> Kodierter Downlink an TTI MQTT Builder
-// Ausgang 2 -> Kodierfehler (Debug)
+// Ausgang 1 (oben)  -> Fehler: Vicki Encoder (eigener Debug-Node, kreuzungsfrei)
+// Ausgang 2 (unten) -> Kodierter Downlink an TTI MQTT Builder
 // -----------------------------------------------------------------------------
 const cmd = msg.controlCommand || {};
 const encoded = encodeVickiDownlink({
@@ -123,12 +127,12 @@ const encoded = encodeVickiDownlink({
 
 if (!encoded.ok) {
   node.status({ fill: 'red', shape: 'ring', text: encoded.errorCode });
-  return [null, { payload: { deviceId: msg.deviceId, ...encoded } }];
+  return [{ payload: { deviceId: msg.deviceId, ...encoded } }, null];
 }
 
 msg.encodedDownlink = encoded;
 node.status({ fill: 'green', shape: 'dot', text: 'fPort 1 | ' + encoded.hexPayload });
-return [msg, null];
+return [null, msg];
 `.trim();
 
   const fnEncodeDntNodeCode = `
@@ -138,8 +142,8 @@ ${encodeDntCode}
 
 // -----------------------------------------------------------------------------
 // Branch 2: dnt LW-eTRV & dnt LW-eTRV-C (fPort 10)
-// Ausgang 1 -> Kodierter Downlink an TTI MQTT Builder
-// Ausgang 2 -> Kodierfehler (Debug)
+// Ausgang 1 (oben)  -> Kodierter Downlink an TTI MQTT Builder
+// Ausgang 2 (unten) -> Fehler: dnt Encoder (eigener Debug-Node, kreuzungsfrei)
 // -----------------------------------------------------------------------------
 const cmd = msg.controlCommand || {};
 const encoded = encodeDntDownlink({
@@ -239,7 +243,7 @@ return {
       id: IDS.grpDownlink,
       type: 'group',
       z: IDS.tabDownlink,
-      name: 'Downlink-Verarbeitung (Modell-Verzweigung -> TTI MQTT v3)',
+      name: 'Downlink-Verarbeitung (kreuzungsfrei, eigener Debug-Node je Fehlerstelle)',
       style: {
         fill: '#f3e8ff',
         label: true,
@@ -248,18 +252,21 @@ return {
       nodes: [
         IDS.linkInControl,
         IDS.fnPrepareCommand,
+        IDS.dbgPrepareError,
         IDS.swFamily,
+        IDS.dbgUnknownFamilyError,
         IDS.fnEncodeVicki,
+        IDS.dbgVickiError,
         IDS.fnEncodeDnt,
+        IDS.dbgDntError,
         IDS.fnBuildTtiMqtt,
         IDS.mqttOutDownlink,
-        IDS.dbgDownlinkSent,
-        IDS.dbgDownlinkError
+        IDS.dbgDownlinkSent
       ],
       x: 34,
-      y: 79,
-      w: 1412,
-      h: 242
+      y: 69,
+      w: 1622,
+      h: 272
     },
     {
       id: IDS.linkInControl,
@@ -269,7 +276,7 @@ return {
       name: 'Steuerbefehle aus Dashboard',
       links: ['link-out-dashboard-control'],
       x: 150,
-      y: 155,
+      y: 190,
       wires: [[IDS.fnPrepareCommand]]
     },
     {
@@ -285,12 +292,30 @@ return {
       initialize: '',
       finalize: '',
       libs: [],
-      x: 390,
-      y: 155,
+      x: 385,
+      y: 190,
       wires: [
         [IDS.swFamily],
-        [IDS.dbgDownlinkError]
+        [IDS.dbgPrepareError]
       ]
+    },
+    {
+      id: IDS.dbgPrepareError,
+      type: 'debug',
+      z: IDS.tabDownlink,
+      g: IDS.grpDownlink,
+      name: 'Fehler: Befehl / Modell',
+      active: true,
+      tosidebar: true,
+      console: false,
+      tostatus: true,
+      complete: 'payload',
+      targetType: 'msg',
+      statusVal: 'payload.errorCode',
+      statusType: 'msg',
+      x: 645,
+      y: 295,
+      wires: []
     },
     {
       id: IDS.swFamily,
@@ -310,13 +335,31 @@ return {
       repair: false,
       outputs: 4,
       x: 645,
-      y: 155,
+      y: 190,
       wires: [
         [IDS.fnEncodeVicki],
         [IDS.fnEncodeDnt],
         [IDS.fnEncodeDnt],
-        [IDS.dbgDownlinkError]
+        [IDS.dbgUnknownFamilyError]
       ]
+    },
+    {
+      id: IDS.dbgUnknownFamilyError,
+      type: 'debug',
+      z: IDS.tabDownlink,
+      g: IDS.grpDownlink,
+      name: 'Fehler: Unbekanntes Modell',
+      active: true,
+      tosidebar: true,
+      console: false,
+      tostatus: true,
+      complete: 'deviceFamily',
+      targetType: 'msg',
+      statusVal: 'deviceFamily',
+      statusType: 'msg',
+      x: 940,
+      y: 295,
+      wires: []
     },
     {
       id: IDS.fnEncodeVicki,
@@ -331,12 +374,30 @@ return {
       initialize: '',
       finalize: '',
       libs: [],
-      x: 925,
-      y: 120,
+      x: 940,
+      y: 150,
       wires: [
-        [IDS.fnBuildTtiMqtt],
-        [IDS.dbgDownlinkError]
+        [IDS.dbgVickiError],
+        [IDS.fnBuildTtiMqtt]
       ]
+    },
+    {
+      id: IDS.dbgVickiError,
+      type: 'debug',
+      z: IDS.tabDownlink,
+      g: IDS.grpDownlink,
+      name: 'Fehler: Vicki Encoder',
+      active: true,
+      tosidebar: true,
+      console: false,
+      tostatus: true,
+      complete: 'payload',
+      targetType: 'msg',
+      statusVal: 'payload.errorCode',
+      statusType: 'msg',
+      x: 1255,
+      y: 110,
+      wires: []
     },
     {
       id: IDS.fnEncodeDnt,
@@ -351,12 +412,30 @@ return {
       initialize: '',
       finalize: '',
       libs: [],
-      x: 935,
-      y: 190,
+      x: 945,
+      y: 225,
       wires: [
         [IDS.fnBuildTtiMqtt],
-        [IDS.dbgDownlinkError]
+        [IDS.dbgDntError]
       ]
+    },
+    {
+      id: IDS.dbgDntError,
+      type: 'debug',
+      z: IDS.tabDownlink,
+      g: IDS.grpDownlink,
+      name: 'Fehler: dnt Encoder',
+      active: true,
+      tosidebar: true,
+      console: false,
+      tostatus: true,
+      complete: 'payload',
+      targetType: 'msg',
+      statusVal: 'payload.errorCode',
+      statusType: 'msg',
+      x: 1250,
+      y: 265,
+      wires: []
     },
     {
       id: IDS.fnBuildTtiMqtt,
@@ -371,8 +450,8 @@ return {
       initialize: '',
       finalize: '',
       libs: [],
-      x: 1185,
-      y: 155,
+      x: 1265,
+      y: 185,
       wires: [[IDS.mqttOutDownlink, IDS.dbgDownlinkSent]]
     },
     {
@@ -390,8 +469,8 @@ return {
       correl: '',
       expiry: '',
       broker: IDS.mqttBroker,
-      x: 1365,
-      y: 125,
+      x: 1530,
+      y: 155,
       wires: []
     },
     {
@@ -408,26 +487,8 @@ return {
       targetType: 'full',
       statusVal: 'hexPayload',
       statusType: 'msg',
-      x: 1355,
-      y: 190,
-      wires: []
-    },
-    {
-      id: IDS.dbgDownlinkError,
-      type: 'debug',
-      z: IDS.tabDownlink,
-      g: IDS.grpDownlink,
-      name: 'Downlink-Fehler (Debug)',
-      active: true,
-      tosidebar: true,
-      console: false,
-      tostatus: true,
-      complete: 'payload',
-      targetType: 'msg',
-      statusVal: 'payload.errorCode',
-      statusType: 'msg',
-      x: 925,
-      y: 275,
+      x: 1520,
+      y: 220,
       wires: []
     }
   ];
