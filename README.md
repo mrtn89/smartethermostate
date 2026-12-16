@@ -85,7 +85,7 @@ Die Node-RED-Logik ist bewusst in **drei eigenständige, getrennt importierbare 
   - [`mclimate/vicki/`](lorawan/payload-decoders/mclimate/vicki/vicki-uplink-decoder.js) – MClimate Vicki LoRaWAN
   - [`dnt/lw-etrv/`](lorawan/payload-decoders/dnt/lw-etrv/dnt-lw-etrv-uplink-decoder.js) – dnt LW-eTRV (ohne Bedienelemente)
   - [`dnt/lw-etrv-c/`](lorawan/payload-decoders/dnt/lw-etrv-c/dnt-lw-etrv-c-uplink-decoder.js) – dnt LW-eTRV-C (bedienbar mit Display)
-- [`Projektbeschreibung/`](Projektbeschreibung/) – Zuordnungstabelle ([`Sensorid_Raum_zuordnung.ods`](Projektbeschreibung/Sensorid_Raum_zuordnung.ods)), Beispiel-Payloads ([`Beispiele/`](Projektbeschreibung/Beispiele/)) und Stellio-Kontexthoster-Vorlage
+- [`Projektbeschreibung/`](Projektbeschreibung/) – Zuordnungstabelle ([`Sensorid_Raum_zuordnung.ods`](Projektbeschreibung/Sensorid_Raum_zuordnung.ods)) mit TTI-Geräte-IDs, Räumen und Seriennummern
 - [`docs/`](docs/) – Weiterführende Dokumentation:
   - [`docs/downlink-protokoll.md`](docs/downlink-protokoll.md) – End-to-End-Funktionsweise der Steuerung, verifizierte Hex-Befehle, LoRaWAN-Class-A-Zeitverhalten & Duty-Cycle-Hinweise
   - [`docs/sicherheit-und-zugriff.md`](docs/sicherheit-und-zugriff.md) – Zugriffsschutz (aktuell: Basic Auth pro Endpunkt im Flow; Zielzustand: APISIX-Gateway / SSO)
