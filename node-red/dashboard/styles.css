@@ -893,14 +893,22 @@ body {
 }
 
 
-/* Seriennummer (serialNumber) unter der Sensor-ID */
+/* Seriennummer (serialNumber) & Batterieanzeige unter der Sensor-ID */
 .serial-row {
-  margin-top: 3px;
+  margin-top: 4px;
   font-size: 0.76rem;
   color: var(--text-muted);
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.serial-wrap {
+  display: inline-flex;
+  align-items: center;
   gap: 5px;
+  min-width: 0;
 }
 
 .serial-label {
@@ -922,4 +930,108 @@ body {
 .placement-input-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.8rem;
+}
+
+/* Batterieanzeige ("OK dezent") */
+.battery-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 1.5px 7px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: help;
+  font-variant-numeric: tabular-nums;
+}
+
+.battery-icon {
+  display: block;
+  flex-shrink: 0;
+}
+
+.battery-ok {
+  color: #64748B;
+  background: transparent;
+}
+
+.battery-ok .bat-fill {
+  fill: #64748B;
+}
+
+.battery-ok .bat-stroke {
+  stroke: #94A3B8;
+}
+
+.battery-warn {
+  color: #92400E;
+  background: #FEF3C7;
+  border-color: #FDE68A;
+}
+
+.battery-warn .bat-fill {
+  fill: #D97706;
+}
+
+.battery-warn .bat-stroke {
+  stroke: #B45309;
+}
+
+.battery-crit {
+  color: #B91C1C;
+  background: #FEE2E2;
+  border-color: #FECACA;
+}
+
+.battery-crit .bat-fill {
+  fill: #DC2626;
+}
+
+.battery-crit .bat-stroke {
+  stroke: #B91C1C;
+}
+
+.thermostat-table tbody tr.row-battery-critical td {
+  background-color: #FFFAFA;
+}
+
+.battery-tooltip {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  background: #0F172A;
+  color: #F8FAFC;
+  font-size: 0.72rem;
+  font-weight: 400;
+  line-height: 1.38;
+  padding: 6px 10px;
+  border-radius: 6px;
+  white-space: nowrap;
+  text-align: left;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
+  z-index: 30;
+}
+
+.battery-tooltip strong {
+  font-weight: 600;
+}
+
+.thermostat-table tbody tr:first-child .battery-tooltip {
+  top: calc(100% + 6px);
+  bottom: auto;
+  transform: translateY(-3px);
+}
+
+.battery-badge:hover .battery-tooltip,
+.battery-badge:focus-visible .battery-tooltip {
+  opacity: 1;
+  transform: translateY(0);
 }

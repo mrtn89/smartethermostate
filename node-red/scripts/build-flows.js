@@ -32,9 +32,23 @@ function loadCleanModuleCode(relativePath) {
     .trim();
 }
 
-function loadJsonExample(filename) {
+function loadJsonExample(filename, existingInjectId, fallbackValue) {
   const fullPath = path.join(EXAMPLES_DIR, filename);
-  return JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+  if (fs.existsSync(fullPath)) {
+    return JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+  }
+  if (existingInjectId && fs.existsSync(OUTPUT_FILE)) {
+    try {
+      const existing = JSON.parse(fs.readFileSync(OUTPUT_FILE, 'utf8'));
+      const node = Array.isArray(existing) ? existing.find((n) => n.id === existingInjectId) : null;
+      if (node && typeof node.payload === 'string' && node.payload.trim()) {
+        return JSON.parse(node.payload);
+      }
+    } catch (_err) {
+      // Fallback unten verwenden
+    }
+  }
+  return fallbackValue || {};
 }
 
 function loadDefaultSensorPlacements() {
@@ -45,8 +59,8 @@ function buildFlows() {
   const { buildDemoDataset } = require(path.join(SRC_DIR, 'demo', 'demoFixtures.js'));
   const demo = buildDemoDataset(new Date('2026-12-10T12:00:00.000Z'));
 
-  const vickiPayload2 = loadJsonExample('vicki_payload_2.json');
-  const vickiPayload3 = loadJsonExample('vicki_payload_3.json');
+  const vickiPayload2 = loadJsonExample('vicki_payload_2.json', 'n-inject-vicki', demo.uplinks && demo.uplinks.vicki);
+  const vickiPayload3 = loadJsonExample('vicki_payload_3.json', 'n-inject-faulty', demo.uplinks && demo.uplinks.faulty);
   const defaultSensorPlacements = loadDefaultSensorPlacements();
 
   const constantsCode = loadCleanModuleCode('config/constants.js');

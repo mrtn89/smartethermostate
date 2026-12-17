@@ -52,7 +52,7 @@ function formatDntSemver(versionObj) {
 
 /**
  * Berechnet den normalisierten Batteriestand (0.0 bis 1.0) fuer dnt LW-eTRV(-C).
- * Laut Handbuch Kapitel 5.4.8: < 2.1 V Notbetrieb, < 2.2 V Batteriewarnung, frische 2x AA ~3.2 V.
+ * Laut Herstellerangaben: < 2.2 V Notbetrieb (leer), Praxis-Vorwarnung < 2.4 V, frische 2x AA ~3.2 V.
  *
  * @param {number|undefined} batteryVoltage Batteriespannung in Volt
  * @returns {number|undefined}
@@ -61,7 +61,7 @@ function calculateDntBatteryLevel(batteryVoltage) {
   if (typeof batteryVoltage !== 'number' || !Number.isFinite(batteryVoltage)) {
     return undefined;
   }
-  const minVoltage = 2.0;
+  const minVoltage = 2.2;
   const maxVoltage = 3.2;
   const normalized = (batteryVoltage - minVoltage) / (maxVoltage - minVoltage);
   const clamped = Math.max(0, Math.min(1, normalized));
@@ -107,7 +107,7 @@ function mapDntPayload(unwrappedMessage, deviceFamily, deviceMetadata = null) {
   }
 
   const batteryLevel = calculateDntBatteryLevel(batteryVoltage);
-  const lowBattery = typeof batteryVoltage === 'number' ? batteryVoltage < 2.2 : undefined;
+  const lowBattery = typeof batteryVoltage === 'number' ? batteryVoltage < 2.4 : undefined;
 
   const rawActiveMode = modeSection.active_mode ? modeSection.active_mode.value : undefined;
   const operatingMode = typeof rawActiveMode === 'string' && Object.prototype.hasOwnProperty.call(DNT_MODE_MAP, rawActiveMode)

@@ -42,7 +42,8 @@ function formatVickiVersion(rawVersion) {
 }
 
 /**
- * Berechnet den normalisierten Batteriestand (0.0 bis 1.0) fuer MClimate Vicki (2x AA, ~2.5 V bis 3.6 V).
+ * Berechnet den normalisierten Batteriestand (0.0 bis 1.0) fuer MClimate Vicki
+ * (2x AA, offizieller Betriebsbereich 2.7 V bis 3.6 V; Wechsel empfohlen ab < 2.8 V).
  *
  * @param {number|undefined} batteryVoltage Gemessene Batteriespannung in Volt
  * @returns {number|undefined}
@@ -51,7 +52,7 @@ function calculateVickiBatteryLevel(batteryVoltage) {
   if (typeof batteryVoltage !== 'number' || !Number.isFinite(batteryVoltage)) {
     return undefined;
   }
-  const minVoltage = 2.5;
+  const minVoltage = 2.7;
   const maxVoltage = 3.6;
   const normalized = (batteryVoltage - minVoltage) / (maxVoltage - minVoltage);
   const clamped = Math.max(0, Math.min(1, normalized));
@@ -137,7 +138,7 @@ function mapVickiPayload(unwrappedMessage, deviceMetadata = null) {
   const batteryLevel = calculateVickiBatteryLevel(batteryVoltage);
   const lowBattery =
     payload.batteryTooLow === true ||
-    (typeof batteryVoltage === 'number' && batteryVoltage < 2.5)
+    (typeof batteryVoltage === 'number' && batteryVoltage < 2.8)
       ? true
       : (payload.batteryTooLow === false ? false : undefined);
 

@@ -142,6 +142,117 @@
     return getPlacementInfo(item).sensorPlacement;
   }
 
+  function formatVolt(value) {
+    return `${Number(value).toFixed(2).replace('.', ',')} V`;
+  }
+
+  function getBatteryInfo(item) {
+    const rawVolt = item.batterieSpannung;
+    const rawLevel = item.batterieStand;
+    const hasVolt = typeof rawVolt === 'number' && Number.isFinite(rawVolt);
+    const hasLevel = typeof rawLevel === 'number' && Number.isFinite(rawLevel) && rawLevel >= 0;
+
+    if (!hasVolt && !hasLevel && item.batterieSchwach !== true) {
+      return null;
+    }
+
+    const family = String(item.deviceFamily || '').toLowerCase();
+    const model = String(item.modell || '').toLowerCase();
+    const isVicki = family === 'mclimate-vicki' || model.includes('vicki');
+    const isDnt = family.startsWith('dnt-lw-etrv') || model.includes('etrv');
+
+    const spec = isVicki
+      ? {
+          min: 2.7,
+          max: 3.6,
+          warn: 2.8,
+          crit: 2.7,
+          critInclusive: true,
+          label: 'MClimate Vicki',
+          rule: 'Wechsel empfohlen ab < 2,8 V · Leer ab ≤ 2,7 V (2,7–3,6 V)'
+        }
+      : {
+          min: 2.2,
+          max: 3.2,
+          warn: 2.4,
+          crit: 2.2,
+          critInclusive: false,
+          label: isDnt ? 'dnt LW-eTRV' : (item.modell || 'Thermostat'),
+          rule: 'Vorwarnung ab < 2,4 V · Leer / Notbetrieb ab < 2,2 V (2,2–3,2 V)'
+        };
+
+    const percent = hasVolt
+      ? Math.round(Math.max(0, Math.min(1, (rawVolt - spec.min) / (spec.max - spec.min))) * 100)
+      : hasLevel
+        ? Math.round(Math.max(0, Math.min(1, rawLevel)) * 100)
+        : 0;
+
+    const currMode = item.aktuell && item.aktuell.betriebsmodus;
+    const isEmergency = isDnt && currMode === 'emergency';
+
+    let status = 'ok';
+    if (
+      isEmergency ||
+      (hasVolt && (spec.critInclusive ? rawVolt <= spec.crit : rawVolt < spec.crit))
+    ) {
+      status = 'crit';
+    } else if ((hasVolt && rawVolt < spec.warn) || item.batterieSchwach === true) {
+      status = 'warn';
+    }
+
+    const statusLabel =
+      status === 'crit'
+        ? 'Sofort tauschen'
+        : status === 'warn'
+          ? 'Wechsel einplanen'
+          : 'In Ordnung';
+
+    const voltPart = hasVolt ? `${formatVolt(rawVolt)} (${percent} %)` : `${percent} %`;
+    const tooltipTitle = `${voltPart} · ${statusLabel}`;
+    const tooltipSub = `${spec.label}: ${spec.rule}`;
+
+    return {
+      percent,
+      voltage: hasVolt ? rawVolt : null,
+      status,
+      displayText: status === 'crit' ? 'Leer' : `${percent} %`,
+      tooltipTitle,
+      tooltipSub,
+      titleAttr: `${tooltipTitle} — ${tooltipSub}`
+    };
+  }
+
+  function renderBatteryBadge(battery) {
+    if (!battery) {
+      return '';
+    }
+    const cls =
+      battery.status === 'crit'
+        ? 'battery-crit'
+        : battery.status === 'warn'
+          ? 'battery-warn'
+          : 'battery-ok';
+    const fillWidth =
+      battery.status === 'crit'
+        ? 1.4
+        : Math.max(2, Math.min(13, Math.round((battery.percent / 100) * 13 * 10) / 10));
+
+    return `
+      <span class="battery-badge ${cls}" tabindex="0" title="${escapeHtml(battery.titleAttr)}" aria-label="Batterie: ${escapeHtml(battery.titleAttr)}">
+        <svg class="battery-icon" width="20" height="11" viewBox="0 0 20 11" fill="none" aria-hidden="true">
+          <rect x="0.75" y="0.75" width="16.5" height="9.5" rx="2" stroke-width="1.3" class="bat-stroke"></rect>
+          <rect x="18" y="3.2" width="1.7" height="4.6" rx="0.7" class="bat-fill"></rect>
+          <rect x="2.5" y="2.5" width="${fillWidth}" height="6" rx="0.8" class="bat-fill"></rect>
+        </svg>
+        <span>${escapeHtml(battery.displayText)}</span>
+        <span class="battery-tooltip" role="tooltip">
+          <strong>${escapeHtml(battery.tooltipTitle)}</strong><br />
+          <span>${escapeHtml(battery.tooltipSub)}</span>
+        </span>
+      </span>
+    `;
+  }
+
   function renderTable() {
     const tbody = document.getElementById('thermostat-tbody');
     if (!tbody) {
@@ -172,6 +283,7 @@
     const query = state.search.trim().toLowerCase();
     const filtered = state.thermostats.filter((item) => {
       const { sensorPlacement: placement, serialNumber } = getPlacementInfo(item);
+      const battery = getBatteryInfo(item);
 
       if (state.filter === 'unassigned') {
         if (placement) return false;
@@ -179,6 +291,8 @@
         if (!item.aenderungen || !item.aenderungen.sollTemperaturGeaendert) return false;
       } else if (state.filter === 'frost') {
         if (!isFrostActive(item)) return false;
+      } else if (state.filter === 'low-battery') {
+        if (!battery || (battery.status !== 'warn' && battery.status !== 'crit')) return false;
       } else if (state.filter === 'vicki') {
         if (!String(item.modell || '').toLowerCase().includes('vicki')) return false;
       } else if (state.filter === 'dnt') {
@@ -265,18 +379,31 @@
             </div>
           `;
 
+        const battery = getBatteryInfo(item);
+        const batteryHtml = renderBatteryBadge(battery);
+        const serialPartHtml = serialNumber
+          ? `
+            <span class="serial-wrap">
+              <span class="serial-label">SN:</span>
+              <span class="serial-val">${escapeHtml(serialNumber)}</span>
+            </span>
+          `
+          : '<span></span>';
+
         const serialRowHtml =
-          !isEditing && serialNumber
+          !isEditing && (serialNumber || batteryHtml)
             ? `
               <div class="serial-row">
-                <span class="serial-label">SN:</span>
-                <span class="serial-val">${escapeHtml(serialNumber)}</span>
+                ${serialPartHtml}
+                ${batteryHtml}
               </div>
             `
             : '';
 
+        const rowClass = battery && battery.status === 'crit' ? ' class="row-battery-critical"' : '';
+
         return `
-          <tr>
+          <tr${rowClass}>
             <td class="cell-check">
               <input type="checkbox" class="row-checkbox" data-select="${escapeHtml(item.deviceId)}" ${checked} aria-label="${escapeHtml(item.deviceId)} auswählen" />
             </td>
