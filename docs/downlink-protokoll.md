@@ -46,6 +46,7 @@ Dieses Dokument erklärt den kompletten Ablauf einer Temperatur- oder Einstellun
 - **Übernahme-Nachweis:** Durch unsere Vorher/Aktuell-Speicherung in `global.thermostats` und `global.pendingCommands` sieht der Hausmeister jederzeit transparent, ob ein Befehl noch in der Warteschlange liegt (`⏳ Gesendet`) oder bereits vom Thermostat bestätigt wurde.
 - **Frostschutz (einheitlich für alle 3 Modelle):** Der geräteinterne Not-Frostschutz (< 4 °C) bleibt immer aktiv. Der Schalter *„Frostschutz (6,0 °C)“* im Dashboard senkt die Soll-Temperatur gezielt auf `6,0 °C` ab und merkt sich den vorherigen Sollwert, sodass beim Ausschalten wieder auf die ursprüngliche Raumtemperatur zurückgeschaltet wird.
 - **Kindersicherung je Modell:** Bei **MClimate Vicki** (`0x07`) und **dnt LW-eTRV-C** (`0x39`) werden Drehring bzw. Tasten gesperrt. Beim geschlossenen **dnt LW-eTRV** (ohne Display/Tasten) wird die Kindersicherung automatisch ausgeblendet bzw. abgelehnt, da keine Bedienelemente vorhanden sind.
+- **Link-Verbindung nach Flow-Updates prüfen (Fehlerquelle):** Kommt ein Befehl im Tab **Thermostat-Übersicht** bei `Steuerbefehl an Downlink-Tab` an, taucht aber im Tab **Downlink Steuerung** überhaupt nicht auf, ist meist nach einem erneuten Import (*Tab löschen* oder *„Kopie importieren“*) die Verknüpfung zwischen `link out` und `link in` getrennt — Node-RED verwirft die Nachricht dann lautlos. Lösung: Doppelklick auf **`An Downlink Steuerung (Tab 3)`** → Haken bei **`Steuerbefehle aus Dashboard`** wieder setzen → **Deploy**.
 
 ---
 

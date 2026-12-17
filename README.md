@@ -104,7 +104,9 @@ Importiere die drei getrennten Flow-Dateien über das Node-RED-Menü (`☰` → 
 2. [`node-red/dashboard/dashboard-flow.json`](node-red/dashboard/dashboard-flow.json) → Tab **Thermostat-Übersicht**
 3. [`node-red/downlink/downlink-flow.json`](node-red/downlink/downlink-flow.json) → Tab **Downlink Steuerung**
 
-*(Die Verbindung zwischen Tab 2 und Tab 3 erfolgt automatisch über feste Link-Node-IDs; Daten werden über `global.thermostats` und `global.sensorPlacements` geteilt.)*
+*(Beim Erstimport erfolgt die Verbindung zwischen Tab 2 und Tab 3 automatisch über feste Link-Node-IDs; Daten werden über `global.thermostats` und `global.sensorPlacements` geteilt.)*
+
+> **Wichtig nach einem erneuten Import (Update):** Wenn `dashboard-flow.json` oder `downlink-flow.json` aktualisiert werden (Tab vorher löschen oder *„Kopie importieren“*), löst Node-RED ggf. die Link-Verbindung oder vergibt neue interne IDs. Steuerbefehle gehen dann **lautlos ohne Fehlermeldung** verloren. Prüfe nach jedem Re-Import kurz per Doppelklick auf **`An Downlink Steuerung (Tab 3)`** (`link out` im Tab **Thermostat-Übersicht**), ob der Haken bei **`Steuerbefehle aus Dashboard`** (Tab **Downlink Steuerung**) gesetzt ist, und klicke anschließend auf **Deploy**.
 
 ### 2. Umgebungsvariablen & Broker prüfen
 Die Konfiguration erfolgt direkt über Umgebungsvariablen (Container/Umgebung oder per Doppelklick auf den jeweiligen Tab → **Umgebungsvariablen**):
