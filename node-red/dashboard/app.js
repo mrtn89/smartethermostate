@@ -218,7 +218,7 @@
       displayText: status === 'crit' ? 'Leer' : `${percent} %`,
       tooltipTitle,
       tooltipSub,
-      titleAttr: `${tooltipTitle} — ${tooltipSub}`
+      titleAttr: `${tooltipTitle}\n${tooltipSub}`
     };
   }
 
@@ -238,17 +238,13 @@
         : Math.max(2, Math.min(13, Math.round((battery.percent / 100) * 13 * 10) / 10));
 
     return `
-      <span class="battery-badge ${cls}" tabindex="0" title="${escapeHtml(battery.titleAttr)}" aria-label="Batterie: ${escapeHtml(battery.titleAttr)}">
+      <span class="battery-badge ${cls}" title="${escapeHtml(battery.titleAttr)}" aria-label="Batterie: ${escapeHtml(battery.tooltipTitle)}">
         <svg class="battery-icon" width="20" height="11" viewBox="0 0 20 11" fill="none" aria-hidden="true">
           <rect x="0.75" y="0.75" width="16.5" height="9.5" rx="2" stroke-width="1.3" class="bat-stroke"></rect>
           <rect x="18" y="3.2" width="1.7" height="4.6" rx="0.7" class="bat-fill"></rect>
           <rect x="2.5" y="2.5" width="${fillWidth}" height="6" rx="0.8" class="bat-fill"></rect>
         </svg>
         <span>${escapeHtml(battery.displayText)}</span>
-        <span class="battery-tooltip" role="tooltip">
-          <strong>${escapeHtml(battery.tooltipTitle)}</strong><br />
-          <span>${escapeHtml(battery.tooltipSub)}</span>
-        </span>
       </span>
     `;
   }
