@@ -35,5 +35,7 @@ module.exports = {
       enabled: false
     }
   },
-  functionGlobalContext: {}
+  functionGlobalContext: {
+    crypto: require('crypto')
+  }
 };

@@ -14,13 +14,15 @@ Für den aktuellen Projektstand (kleiner Nutzerkreis, schnelle eigenständige Ve
   - Gültige Zugangsdaten → Weiterleitung an die HTML-/JSON-Auslieferung.
   - Fehlende oder ungültige Zugangsdaten → `HTTP 401 Unauthorized` mit `WWW-Authenticate: Basic realm="Smarte Thermostate"` (Browser öffnet Login-Dialog).
 - **Fail-Closed:** Sind keine Zugangsdaten konfiguriert, blockiert der Endpunkt alle Anfragen mit `HTTP 503` statt offen zu bleiben.
-- **Brute-Force-Schutz:** Nach 5 fehlgeschlagenen Login-Versuchen pro Client-IP wird diese für 60 Sekunden mit `HTTP 429 Too Many Requests` gesperrt.
+- **Brute-Force-Schutz:** Nach 5 fehlgeschlagenen Login-Versuchen pro Client-IP wird diese für 60 Sekunden mit `HTTP 429 Too Many Requests` gesperrt. `X-Forwarded-For` wird standardmäßig ignoriert, um Header-Spoofing zu verhindern, und nur bei explizit gesetztem `DASHBOARD_TRUST_PROXY=true` (rechter/letzter Eintrag) ausgewertet.
+- **Zeitkonstanter Vergleich:** Benutzername und Passwort werden über SHA-256-Digests mit `crypto.timingSafeEqual` verglichen (sofern `crypto` über `functionGlobalContext` in `settings.js` bereitsteht; sonst über einen zeitkonstanten Buffer-XOR-Fallback).
 
 ### Zugangsdaten einrichten (nicht im Klartext im Git-Repo!)
 Die Zugangsdaten werden **nicht** im Quellcode gespeichert, sondern über zwei Node-RED-Umgebungsvariablen gesetzt:
 
 - `DASHBOARD_AUTH_USER` – Benutzername für den Dashboard-Login
 - `DASHBOARD_AUTH_PASS` – starkes Passwort für den Dashboard-Login
+- `DASHBOARD_TRUST_PROXY` *(optional, Standard `false`)* – nur auf `true` setzen, wenn Node-RED hinter einem vertrauenswürdigen Reverse Proxy läuft
 
 **Einrichtung direkt in Node-RED (ohne Server-Neustart):**
 1. Im Node-RED-Editor doppelt auf den Tab **Thermostat-Übersicht** klicken.

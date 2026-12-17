@@ -64,6 +64,12 @@ function buildDashboardFlow() {
 // oder Container-Env), niemals im Klartext im Git-Repo:
 //   DASHBOARD_AUTH_USER
 //   DASHBOARD_AUTH_PASS
+// Optional (nur hinter einem vertrauenswuerdigen Reverse Proxy aktivieren):
+//   DASHBOARD_TRUST_PROXY=true (nutzt den letzten X-Forwarded-For-Eintrag)
+//
+// Fuer natives crypto.timingSafeEqual in Node-RED kann in settings.js unter
+// functionGlobalContext { crypto: require('crypto') } bereitgestellt werden;
+// andernfalls greift ein zeitkonstanter Buffer-Vergleich als Fallback.
 //
 // Ausgang 1 -> Zugriff erlaubt
 // Ausgang 2 -> Zugriff verweigert (HTTP 401 / 429 / 503)
@@ -79,9 +85,45 @@ if (!expectedUser || !expectedPass) {
   return [null, msg];
 }
 
+const cryptoMod =
+  (typeof global !== 'undefined' && global.get && global.get('crypto')) ||
+  (typeof crypto !== 'undefined' ? crypto : null);
+
+function constantTimeEqual(a, b) {
+  const strA = String(a);
+  const strB = String(b);
+  if (
+    cryptoMod &&
+    typeof cryptoMod.createHash === 'function' &&
+    typeof cryptoMod.timingSafeEqual === 'function'
+  ) {
+    const hashA = cryptoMod.createHash('sha256').update(strA, 'utf8').digest();
+    const hashB = cryptoMod.createHash('sha256').update(strB, 'utf8').digest();
+    return cryptoMod.timingSafeEqual(hashA, hashB);
+  }
+  const bufA = Buffer.from(strA, 'utf8');
+  const bufB = Buffer.from(strB, 'utf8');
+  const len = Math.max(bufA.length, bufB.length);
+  let diff = bufA.length ^ bufB.length;
+  for (let i = 0; i < len; i++) {
+    diff |= (bufA[i] || 0) ^ (bufB[i] || 0);
+  }
+  return diff === 0;
+}
+
+const trustProxy = ['true', '1', 'yes'].includes(
+  String(env.get('DASHBOARD_TRUST_PROXY') || '').trim().toLowerCase()
+);
+const forwardedIps = trustProxy
+  ? String(msg.req?.headers?.['x-forwarded-for'] || '')
+      .split(',')
+      .map((ip) => ip.trim())
+      .filter(Boolean)
+  : [];
 const clientIp =
-  (msg.req?.headers?.['x-forwarded-for'] || '').split(',')[0].trim() ||
+  forwardedIps[forwardedIps.length - 1] ||
   msg.req?.ip ||
+  msg.req?.socket?.remoteAddress ||
   'unknown';
 const now = Date.now();
 const failures = flow.get('dashboardAuthFailures') || {};
@@ -106,7 +148,9 @@ if (authHeader.startsWith('Basic ')) {
     const user = decoded.slice(0, separatorIndex);
     const pass = decoded.slice(separatorIndex + 1);
 
-    if (user === expectedUser && pass === expectedPass) {
+    const userOk = constantTimeEqual(user, expectedUser);
+    const passOk = constantTimeEqual(pass, expectedPass);
+    if (userOk && passOk) {
       if (failures[clientIp]) {
         delete failures[clientIp];
         flow.set('dashboardAuthFailures', failures);
