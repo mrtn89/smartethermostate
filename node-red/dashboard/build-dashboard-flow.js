@@ -79,8 +79,12 @@ const expectedPass = String(env.get('DASHBOARD_AUTH_PASS') || '');
 
 if (!expectedUser || !expectedPass) {
   msg.statusCode = 503;
-  msg.headers = { 'Content-Type': 'text/plain; charset=utf-8' };
-  msg.payload = 'Dashboard-Zugriffsschutz nicht konfiguriert: Bitte DASHBOARD_AUTH_USER und DASHBOARD_AUTH_PASS in den Node-RED Tab-Umgebungsvariablen setzen.';
+  msg.headers = {
+    'Content-Type': 'text/plain; charset=utf-8',
+    'Cache-Control': 'no-store'
+  };
+  msg.payload = 'Dienst vorübergehend nicht verfügbar.';
+  node.warn('Dashboard-Zugriffsschutz nicht konfiguriert: Bitte DASHBOARD_AUTH_USER und DASHBOARD_AUTH_PASS in den Umgebungsvariablen setzen.');
   node.status({ fill: 'red', shape: 'ring', text: 'Auth nicht konfiguriert' });
   return [null, msg];
 }
@@ -111,6 +115,12 @@ function constantTimeEqual(a, b) {
   return diff === 0;
 }
 
+const MAX_ATTEMPTS = 5;
+const BLOCK_MS = 60000;
+const WINDOW_MS = 15 * 60 * 1000;
+const MAX_TRACKED_IPS = 1000;
+const MAX_AUTH_HEADER_LENGTH = 2048;
+
 const trustProxy = ['true', '1', 'yes'].includes(
   String(env.get('DASHBOARD_TRUST_PROXY') || '').trim().toLowerCase()
 );
@@ -127,52 +137,107 @@ const clientIp =
   'unknown';
 const now = Date.now();
 const failures = flow.get('dashboardAuthFailures') || {};
+let failuresDirty = false;
+
+// Abgelaufene Sperren und alte Fehlversuchs-Eintraege bereinigen (verhindert Memory-Wachstum
+// und setzt count nach Ablauf der Sperrzeit bzw. des Zeitfensters sauber zurueck).
+for (const ip of Object.keys(failures)) {
+  const item = failures[ip];
+  const blockExpired = item && item.blockedUntil && item.blockedUntil <= now;
+  const windowExpired = item && !item.blockedUntil && (now - (item.lastAttempt || 0)) >= WINDOW_MS;
+  if (!item || blockExpired || windowExpired) {
+    delete failures[ip];
+    failuresDirty = true;
+  }
+}
+
+const trackedIps = Object.keys(failures);
+if (trackedIps.length > MAX_TRACKED_IPS) {
+  trackedIps
+    .sort((a, b) => (failures[a].lastAttempt || 0) - (failures[b].lastAttempt || 0))
+    .slice(0, trackedIps.length - MAX_TRACKED_IPS)
+    .forEach((ip) => {
+      delete failures[ip];
+    });
+  failuresDirty = true;
+}
+
 const entry = failures[clientIp];
 
 if (entry && entry.blockedUntil && entry.blockedUntil > now) {
+  if (failuresDirty) {
+    flow.set('dashboardAuthFailures', failures);
+  }
   const retrySec = Math.ceil((entry.blockedUntil - now) / 1000);
   msg.statusCode = 429;
   msg.headers = {
     'Content-Type': 'text/plain; charset=utf-8',
+    'Cache-Control': 'no-store',
     'Retry-After': String(retrySec)
   };
   msg.payload = 'Zu viele fehlgeschlagene Anmeldeversuche. Bitte in ' + retrySec + ' Sekunden erneut versuchen.';
   return [null, msg];
 }
 
-const authHeader = msg.req?.headers?.authorization || '';
-if (authHeader.startsWith('Basic ')) {
-  const decoded = Buffer.from(authHeader.slice(6), 'base64').toString('utf8');
-  const separatorIndex = decoded.indexOf(':');
-  if (separatorIndex !== -1) {
-    const user = decoded.slice(0, separatorIndex);
-    const pass = decoded.slice(separatorIndex + 1);
-
-    const userOk = constantTimeEqual(user, expectedUser);
-    const passOk = constantTimeEqual(pass, expectedPass);
-    if (userOk && passOk) {
-      if (failures[clientIp]) {
-        delete failures[clientIp];
-        flow.set('dashboardAuthFailures', failures);
-      }
-      node.status({ fill: 'green', shape: 'dot', text: 'Login OK (' + user + ')' });
-      return [msg, null];
-    }
-  }
-
+function recordFailure() {
   const count = (entry && entry.count ? entry.count : 0) + 1;
+  const blockedUntil = count >= MAX_ATTEMPTS ? now + BLOCK_MS : 0;
   failures[clientIp] = {
     count,
-    blockedUntil: count >= 5 ? now + 60000 : 0
+    lastAttempt: now,
+    blockedUntil
   };
   flow.set('dashboardAuthFailures', failures);
-  node.status({ fill: 'yellow', shape: 'ring', text: 'Fehlversuch (' + count + '/5)' });
+  node.status({ fill: 'yellow', shape: 'ring', text: 'Fehlversuch (' + count + '/' + MAX_ATTEMPTS + ')' });
+  if (blockedUntil > 0) {
+    node.warn('Dashboard-Login gesperrt fuer IP ' + clientIp + ' (' + count + '/' + MAX_ATTEMPTS + ' Fehlversuche, ' + Math.ceil(BLOCK_MS / 1000) + ' s).');
+  }
+}
+
+const rawAuthHeader = msg.req?.headers?.authorization;
+const authHeader = typeof rawAuthHeader === 'string' ? rawAuthHeader : '';
+
+if (authHeader.length > MAX_AUTH_HEADER_LENGTH) {
+  recordFailure();
+} else {
+  const basicMatch = /^basic\\s+/i.exec(authHeader);
+  if (basicMatch) {
+    const decoded = Buffer.from(authHeader.slice(basicMatch[0].length), 'base64').toString('utf8');
+    const separatorIndex = decoded.indexOf(':');
+    if (separatorIndex !== -1) {
+      const user = decoded.slice(0, separatorIndex);
+      const pass = decoded.slice(separatorIndex + 1);
+
+      const userOk = constantTimeEqual(user, expectedUser);
+      const passOk = constantTimeEqual(pass, expectedPass);
+      if (userOk && passOk) {
+        if (failures[clientIp]) {
+          delete failures[clientIp];
+          failuresDirty = true;
+        }
+        if (failuresDirty) {
+          flow.set('dashboardAuthFailures', failures);
+        }
+        msg.authUser = user;
+        if (msg.req && msg.req.headers) {
+          delete msg.req.headers.authorization;
+        }
+        node.status({ fill: 'green', shape: 'dot', text: 'Login OK (' + user + ')' });
+        return [msg, null];
+      }
+    }
+
+    recordFailure();
+  } else if (failuresDirty) {
+    flow.set('dashboardAuthFailures', failures);
+  }
 }
 
 msg.statusCode = 401;
 msg.headers = {
   'WWW-Authenticate': 'Basic realm="Smarte Thermostate"',
-  'Content-Type': 'text/plain; charset=utf-8'
+  'Content-Type': 'text/plain; charset=utf-8',
+  'Cache-Control': 'no-store'
 };
 msg.payload = 'Anmeldung erforderlich';
 return [null, msg];
